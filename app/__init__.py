@@ -21,13 +21,30 @@ def create_app():
     db.init_app(flask_app)
 
     with flask_app.app_context():
-        # Import models here to avoid circular imports
-        from . import models 
+        from app.models import User, Todo # Import inside context
+        
+        # 1. Force table creation
         db.create_all()
+        
+        # 2. Check for Admin
+        admin_username = os.getenv('SUPERADMIN_USER')
+        admin_password = os.getenv('SUPERADMIN_PASS')
+        
+        # Debugging print for Render Logs
+        print(f"--- RENDER STARTUP: Checking for admin '{admin_username}' ---")
+        
+        if admin_username:
+            existing_admin = User.query.filter_by(username=admin_username).first()
+            if not existing_admin:
+                print("--- RENDER STARTUP: Admin not found. Creating now... ---")
+                from seed import seed_database
+                seed_database(flask_app)
+                print("--- RENDER STARTUP: Seeding complete. ---")
+            else:
+                print("--- RENDER STARTUP: Admin already exists in DB. ---")
+        else:
+            print("--- RENDER STARTUP ERROR: SUPERADMIN_USER env var is MISSING! ---")
 
-        # Register Blueprints
-        from .routes import main_bp
-        flask_app.register_blueprint(main_bp)
-
-    # 3. CRITICAL: Return the instance, not the module!
+    from .routes import main_bp
+    flask_app.register_blueprint(main_bp)
     return flask_app
