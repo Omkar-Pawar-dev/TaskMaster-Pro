@@ -12,10 +12,9 @@ def index():
         return redirect(url_for('main.login'))
     
     # --- AUTO-DELETE LOGIC ---
-    # 1. Calculate the cutoff (2 days ago)
     expiration_date = datetime.utcnow() - timedelta(days=2)
     
-    # 2. Find and delete tasks older than the cutoff
+    # Use filter to handle the date comparison correctly in Postgres
     expired_tasks = Todo.query.filter(Todo.date_created < expiration_date).all()
     for task in expired_tasks:
         db.session.delete(task)
@@ -24,38 +23,42 @@ def index():
         db.session.commit()
     # -------------------------
 
-    # Display the remaining tasks
     tasks = Todo.query.order_by(Todo.date_created.desc()).all()
     all_users = User.query.all()
     return render_template('index.html', tasks=tasks, all_users=all_users)
 
-@main_bp.route('/login', methods=['GET', 'POST'])
+@main_bp.route('/login', methods=['GET', 'POST']) # Only one decorator here!
 def login():
     if request.method == 'POST':
-        role = int(request.form.get('role'))
+        role_raw = request.form.get('role')
+        if role_raw is None:
+            flash("Please select a role.")
+            return render_template('login.html')
+            
+        role = int(role_raw)
         
-        # Level 0: Pure Guest
         if role == 0:
             session.clear()
             session['role_level'] = 0
-            session['username'] = 'Guest' # Hardcoded for level 0
+            session['username'] = 'Guest'
             return redirect(url_for('main.index'))
             
-        # Levels 1-3: Check DB
         username = request.form.get('username')
         password = request.form.get('password')
+        
+        # This is now safe from UnboundLocalError
         user = User.query.filter_by(username=username).first()
         
         if user and user.check_password(password) and user.role_level == role:
             session.clear()
             session['user_id'] = user.id
             session['role_level'] = user.role_level
-            session['username'] = user.username # <--- ADD THIS LINE
+            session['username'] = user.username
             return redirect(url_for('main.index'))
         
         flash('Invalid credentials or role selection')
+    
     return render_template('login.html')
-
 
 @main_bp.route('/add', methods=['POST'])
 def add_task():
@@ -195,3 +198,14 @@ def change_password():
         flash("Password updated successfully!")
     
     return redirect(url_for('main.index'))
+
+
+
+
+@main_bp.route('/debug_users')
+def debug_users():
+    users = User.query.all()
+    user_list = []
+    for u in users:
+        user_list.append(f"User: {u.username}, Level: {u.role_level}, ID: {u.id}")
+    return "<br>".join(user_list) if user_list else "Database is EMPTY"
