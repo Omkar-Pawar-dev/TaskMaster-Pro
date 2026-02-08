@@ -18,20 +18,14 @@ def create_app():
     
     db.init_app(app)
     
-    # In app/__init__.py
     with app.app_context():
+        import app.models
         db.create_all()
-        from app.models import User
+        
+        # Pass 'app' into the function to break the loop
         from seed import seed_database
-    
-        admin_check = User.query.filter_by(role_level=3).first()
-        if not admin_check:
-            print("--- RENDER LOG: No Superadmin found. Seeding now... ---")
-            seed_database()
-        else:
-            print(f"--- RENDER LOG: Superadmin already exists: {admin_check.username} ---")
-    # Import and register Blueprints to avoid circular imports
-    from .routes import main_bp
-    app.register_blueprint(main_bp)
-    
+        from app.models import User
+        if not User.query.filter_by(role_level=3).first():
+            seed_database(app) # <--- PASS THE APP HERE
+
     return app
