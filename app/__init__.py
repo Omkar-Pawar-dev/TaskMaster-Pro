@@ -1,5 +1,5 @@
 import os
-from flask import Flask
+from flask import Flask, app
 from flask_sqlalchemy import SQLAlchemy
 
 # Initialize the DB object once here
@@ -17,16 +17,19 @@ def create_app():
     app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-key')
     
     db.init_app(app)
+    
+    # In app/__init__.py
     with app.app_context():
-        # This builds the tables in Postgres if they are missing
-        import app.models  # Ensure models are loaded
         db.create_all()
-        
-        # Optional: Trigger the seed here if you want it automated on Render
-        from seed import seed_database
         from app.models import User
-        if not User.query.filter_by(role_level=3).first():
+        from seed import seed_database
+    
+        admin_check = User.query.filter_by(role_level=3).first()
+        if not admin_check:
+            print("--- RENDER LOG: No Superadmin found. Seeding now... ---")
             seed_database()
+        else:
+            print(f"--- RENDER LOG: Superadmin already exists: {admin_check.username} ---")
     # Import and register Blueprints to avoid circular imports
     from .routes import main_bp
     app.register_blueprint(main_bp)
