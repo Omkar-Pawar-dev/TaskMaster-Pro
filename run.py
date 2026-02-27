@@ -1,15 +1,9 @@
-import os
-import sys
-
-# Add the current directory to path just in case
-sys.path.append(os.getcwd())
-
 from app import create_app
 
-# We'll call the instance 'server'
-server = create_app()
+# Create the application instance using the factory function
+app = create_app()
 
-if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 5000))
-    # If 'server' is a Flask object, this MUST work.
-    server.run(host='0.0.0.0', port=port, debug=True)
+if __name__ == "__main__":
+    # In production (Render), these settings are usually ignored 
+    # as the host (Gunicorn) manages the port and host.
+    app.run(host='0.0.0.0', port=5000, debug=True)

@@ -1,25 +1,32 @@
-# seed.py
 import os
-from app import db  # This is the module 'app'
+from app import db
 from app.models import User
 
-def seed_database(flask_app):
-    with flask_app.app_context():
+def seed_database(app):
+    with app.app_context():
+        # Get credentials from environment variables
         admin_user = os.getenv('SUPERADMIN_USER')
         admin_pass = os.getenv('SUPERADMIN_PASS')
 
         if not admin_user or not admin_pass:
+            print("Seed Error: SUPERADMIN_USER or SUPERADMIN_PASS environment variables are not set.")
             return
 
-        user = User.query.filter_by(role_level=3).first()
+        # Check if the user already exists
+        existing_user = User.query.filter_by(username=admin_user).first()
         
-        if not user:
-            print(f"Creating new Admin: {admin_user}")
-            user = User(username=admin_user, role_level=3)
-        else:
-            print(f"Updating existing Admin: {admin_user}")
-            user.username = admin_user # Sync username just in case
+        if not existing_user:
+            print(f"Seeding: Creating Superadmin user '{admin_user}'...")
+            # Level 3 is Superadmin
+            new_admin = User(username=admin_user, role_level=3)
+            new_admin.set_password(admin_pass)
             
-        user.set_password(admin_pass) # This ensures password matches .env/Render
-        db.session.add(user)
-        db.session.commit()
+            try:
+                db.session.add(new_admin)
+                db.session.commit()
+                print("Seeding: Superadmin created successfully.")
+            except Exception as e:
+                db.session.rollback()
+                print(f"Seeding Error: {e}")
+        else:
+            print(f"Seeding: User '{admin_user}' already exists. Skipping.")
