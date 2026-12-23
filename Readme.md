@@ -1,41 +1,131 @@
+<div align="center">
+
 # TaskMaster Pro
 
-TaskMaster Pro is a role-based task management web application built with Flask, SQLAlchemy, Jinja2, and Bootstrap. It provides a shared task dashboard, automatic two-day task cleanup, and separate access levels for guests, users, managers, and superadmins.
+**A role-aware task management workspace built with Flask**
+
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
+[![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952B3?logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
+
+[Features](#features) • [Quick Start](#quick-start) • [Roles](#role-access) • [Configuration](#configuration) • [Deployment](#deployment)
+
+</div>
+
+---
+
+## Overview
+
+TaskMaster Pro is a lightweight, shared task board with authentication and role-based permissions. It supports read-only guest access, standard users, managers, and superadmins in a single Flask application.
+
+Tasks are created in a shared dashboard, ordered newest first, and automatically removed once they are more than 48 hours old.
 
 ## Features
 
-- User authentication with session-based role selection
-- Guest, standard user, manager, and superadmin access levels
-- Shared task dashboard with task creation
-- Task editing and deletion for managers and above
-- User creation and account management
-- Password changes and superadmin password resets
-- Automatic deletion of tasks older than 48 hours
-- SQLite support for local development and PostgreSQL support for deployment
-- Automatic database table creation and optional superadmin seeding
+- **Shared dashboard** - Create and review tasks in one place
+- **Four access levels** - Guest, Standard User, Manager, and Superadmin
+- **Account administration** - Create users, reset passwords, and remove accounts
+- **Role enforcement** - Route protection and account-management safeguards
+- **Automatic cleanup** - Delete tasks older than two days
+- **Flexible database** - SQLite for local use and PostgreSQL for deployment
+- **Secure passwords** - Hashing through Werkzeug
 
 ## Tech Stack
 
-- Python and Flask
-- Flask-SQLAlchemy
-- SQLAlchemy
-- Jinja2
-- Werkzeug password hashing
-- Bootstrap 5 and Bootstrap Icons
-- SQLite locally
-- PostgreSQL in production
-- Gunicorn for production hosting
+| Area | Technology |
+| --- | --- |
+| Backend | Python, Flask |
+| Database | SQLAlchemy, SQLite, PostgreSQL |
+| Frontend | Jinja2, Bootstrap 5, Bootstrap Icons |
+| Authentication | Flask sessions, Werkzeug password hashing |
+| Production | Gunicorn |
 
-## Role Permissions
+## Role Access
 
-| Level | Role | Permissions |
-| --- | --- | --- |
-| 0 | Guest | Open the task dashboard in read-only mode |
-| 1 | Standard User | View tasks and add new tasks; change their own password |
-| 2 | Manager | Standard-user permissions plus edit/delete tasks and create standard users |
-| 3 | Superadmin | Full access, including creating users and resetting any user's password |
+| Role | Level | Capabilities |
+| --- | :---: | --- |
+| Guest | `0` | View the shared dashboard in read-only mode |
+| Standard User | `1` | View and create tasks; change the account password |
+| Manager | `2` | Standard access plus edit/delete tasks and create Level 1 users |
+| Superadmin | `3` | Full access, including user creation and password resets |
 
-Managers cannot remove users at the same or a higher role level.
+Managers cannot delete users at or above their role level.
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3.10 or newer
+- `pip`
+
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/Omkar-Pawar-dev/TaskMaster-Pro.git
+cd TaskMaster-Pro
+
+# Create and activate a virtual environment
+python -m venv .venv
+source .venv/bin/activate
+
+# Install dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# Start the application
+python run.py
+```
+
+On Windows, activate the environment with:
+
+```powershell
+.venv\Scripts\activate
+```
+
+Open <http://localhost:5000> in your browser.
+
+## Configuration
+
+Create a `.env` file in the project root to customize the application:
+
+```dotenv
+SECRET_KEY=replace-with-a-long-random-value
+DATABASE_URL=sqlite:///../todo.db
+SUPERADMIN_USER=admin
+SUPERADMIN_PASS=change-this-password
+```
+
+| Variable | Required | Description |
+| --- | :---: | --- |
+| `DATABASE_URL` | No | SQLAlchemy database URL. Defaults to SQLite when omitted. |
+| `SECRET_KEY` | Recommended | Signs Flask sessions. The local default is `dev-key`. |
+| `SUPERADMIN_USER` | No | Username for the initial superadmin account. |
+| `SUPERADMIN_PASS` | With username | Password for the initial superadmin account. |
+
+Database tables are created automatically at startup. PostgreSQL URLs beginning with `postgres://` are normalized to `postgresql://`.
+
+The superadmin is seeded only when both `SUPERADMIN_USER` and `SUPERADMIN_PASS` are set and no matching user already exists.
+
+## Running with Gunicorn
+
+```bash
+gunicorn run:app
+```
+
+## Deployment
+
+For a platform such as Render:
+
+1. Set the web process to `gunicorn run:app`.
+2. Set `DATABASE_URL` to a PostgreSQL connection URL.
+3. Set `SECRET_KEY` to a strong, random value.
+4. Configure `SUPERADMIN_USER` and `SUPERADMIN_PASS`.
+5. Deploy and use HTTPS with a persistent database.
+
+> [!IMPORTANT]
+> Never use the default secret key or seed credentials in a public deployment. Rotate the initial superadmin password after setup.
 
 ## Project Structure
 
@@ -43,110 +133,33 @@ Managers cannot remove users at the same or a higher role level.
 TaskMaster-Pro/
 ├── app/
 │   ├── routes/
-│   │   ├── auth.py       # Login, logout, and password changes
+│   │   ├── auth.py       # Login and password management
 │   │   ├── tasks.py      # Dashboard and task operations
-│   │   └── admin.py      # User creation and account administration
+│   │   └── admin.py      # User administration
 │   ├── templates/
-│   │   ├── index.html    # Main task dashboard
+│   │   ├── index.html    # Shared task dashboard
 │   │   └── login.html    # Role and credential selection
-│   ├── __init__.py       # Application factory and database setup
+│   ├── __init__.py       # Application factory
 │   ├── decorators.py     # Role-level route protection
 │   └── models.py         # User and Todo models
-├── requirements.txt      # Python dependencies
-├── run.py                # Application entry point
-├── seed.py               # Superadmin seeding logic
-└── Readme.md
+├── requirements.txt
+├── run.py
+├── seed.py
+└── README.md
 ```
 
-## Local Setup
+## Security Notes
 
-### 1. Clone the repository
+- Keep `SECRET_KEY` outside source control.
+- Passwords are stored as Werkzeug hashes, not plaintext.
+- Create production accounts through secure environment configuration or the application.
+- Use HTTPS and rotate privileged credentials regularly.
 
-```bash
-git clone <repository-url>
-cd TaskMaster-Pro
-```
+## Contributing
 
-### 2. Create and activate a virtual environment
+Contributions are welcome.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-On Windows, activate it with:
-
-```powershell
-.venv\Scripts\activate
-```
-
-### 3. Install dependencies
-
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-Create a `.env` file in the project root if you want to customize the local configuration:
-
-```dotenv
-SECRET_KEY=replace-with-a-long-random-value
-SUPERADMIN_USER=admin
-SUPERADMIN_PASS=change-this-password
-```
-
-`SECRET_KEY`, `SUPERADMIN_USER`, and `SUPERADMIN_PASS` are optional for a basic local run, but they are recommended:
-
-- `DATABASE_URL` selects the database. When omitted, TaskMaster Pro uses a local SQLite database.
-- `SECRET_KEY` signs session data. It defaults to `dev-key` when omitted.
-- `SUPERADMIN_USER` and `SUPERADMIN_PASS` create the initial level-3 account when the application starts.
-
-### 5. Start the application
-
-```bash
-python run.py
-```
-
-Open `http://localhost:5000` in a browser.
-
-For a production-style local run:
-
-```bash
-gunicorn run:app
-```
-
-## Database Behavior
-
-The application creates database tables automatically when the application factory starts. If `DATABASE_URL` is not set, SQLAlchemy uses the local SQLite database `todo.db`.
-
-PostgreSQL URLs beginning with `postgres://` are automatically normalized to `postgresql://` for SQLAlchemy compatibility.
-
-The superadmin account is seeded only when `SUPERADMIN_USER` is configured and no user with that username already exists. `SUPERADMIN_PASS` must also be set for seeding to succeed.
-
-## Deployment
-
-When deploying to a platform such as Render:
-
-1. Use `gunicorn run:app` as the web process command.
-2. Set `DATABASE_URL` to the PostgreSQL connection URL.
-3. Set `SECRET_KEY` to a strong random value.
-4. Set `SUPERADMIN_USER` and `SUPERADMIN_PASS` to the initial administrator credentials.
-5. Redeploy after changing environment variables.
-
-Use HTTPS and a persistent database in production. Also rotate the superadmin password after the first deployment.
-
-## Task Lifecycle
-
-- Tasks are visible to every authenticated role and to guests.
-- Tasks are created by level-1 or higher users.
-- Tasks are ordered by newest creation time first.
-- Tasks older than two days are deleted automatically when the dashboard is opened.
-
-## Development Notes
-
-- Keep `SECRET_KEY` out of source control.
-- Do not use the default secret key in production.
-- Create account credentials through the application or the environment-based superadmin seed rather than storing plaintext passwords in code.
-- Passwords are stored as Werkzeug password hashes.
+1. Fork the repository.
+2. Create a focused feature branch.
+3. Commit your changes with a clear description.
+4. Open a pull request.
