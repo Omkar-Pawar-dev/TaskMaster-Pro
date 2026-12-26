@@ -71,6 +71,22 @@ def ensure_schema(engine=None):
             with target_engine.begin() as conn:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_due_at ON todo (due_at)"))
 
+    if "user" in tables:
+        user_columns = {col["name"] for col in inspector.get_columns("user")}
+        user_additions = [
+            ("flare_label", "VARCHAR(32)"),
+            ("flare_color", "VARCHAR(16)"),
+            ("flare_status", "VARCHAR(16) NOT NULL DEFAULT 'none'"),
+            ("flare_reviewed_by_id", "INTEGER"),
+            ("flare_reviewed_at", datetime_sql),
+            ("flare_review_note", "VARCHAR(200)"),
+        ]
+        user_table_sql = '"user"' if dialect == "postgresql" else "user"
+        for col_name, col_type in user_additions:
+            if col_name not in user_columns:
+                with target_engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {user_table_sql} ADD COLUMN {col_name} {col_type}"))
+
 
 def create_app(test_config=None):
     flask_app = Flask(__name__)
@@ -148,7 +164,7 @@ def create_app(test_config=None):
         return response
 
     with flask_app.app_context():
-        from app.models import Todo, User
+        from app.models import MessageFlare, Todo, User, todo_flare
 
         db.create_all()
         ensure_schema()
@@ -170,9 +186,11 @@ def create_app(test_config=None):
     from app.routes.auth import auth_bp
     from app.routes.tasks import tasks_bp
     from app.routes.admin import admin_bp
+    from app.routes.flares import flares_bp
 
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(tasks_bp)
     flask_app.register_blueprint(admin_bp)
+    flask_app.register_blueprint(flares_bp)
 
     return flask_app

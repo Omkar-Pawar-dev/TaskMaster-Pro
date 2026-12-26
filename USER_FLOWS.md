@@ -43,15 +43,19 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
 - **Summary metrics row:** Displays active task count, **Overdue** count, and current access level.
 - **Tasks tab:**
-  - Quick-add task composer at top (L1+) with optional **Deadline** selector (No deadline / Countdown preset `1h`–`7d` or custom hours / Exact UTC date & time).
-  - Clean row layout with author initials avatar, username, UTC timestamp, and deadline urgency pill.
-  - Inline edit form (with `Keep deadline` default so text edits preserve `due_at`, plus clear/preset/exact options) + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
+  - Quick-add task composer at top (L1+) with optional **Deadline** selector (No deadline / Countdown preset `1h`–`7d` or custom hours / Exact UTC date & time) and optional **Message Flare** picker (max 3 per task).
+  - Clean row layout with author initials avatar, username, **approved** User Flare badge (if any), UTC timestamp, deadline urgency pill, and attached Message Flare pills.
+  - Inline edit form (with `Keep deadline` default so text edits preserve `due_at`, plus clear/preset/exact options and collapsible **Flares** picker) + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
   - Friendly empty state when no tasks exist.
 - **Users tab (L2+):**
+  - Displays a pending count badge on the tab button (desktop & mobile) when user flare requests await review.
+  - **Flare Approvals Queue** card listing pending user role flare requests with optional review note, **Approve**, and **Reject** actions.
+  - **Message Flares** manager card to create reusable tags (allowlisted color palette) and modal-confirmed delete.
   - Add Team Member form (L2 creates L1 only; L3 creates L1 or L2) with password visibility toggle.
-  - Registered Users table with initials avatars, color-coded role badges, **Reset Password** modal (L3), and modal-confirmed **Remove** action (strictly lower role levels).
+  - Registered Users table with initials avatars, approved user flares, color-coded role badges, **Reset Password** modal (L3), and modal-confirmed **Remove** action (strictly lower role levels).
 - **Account tab:**
   - Identity summary card with initials avatar and role badge.
+  - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
   - Read-only notice + **Sign in with an account** link for Guests (L0).
   - **Security & Workspace Features** card summarizing L1 signup/owner CRUD, auto role resolution, optional task deadlines with Nearing Deadline view & urgency badges, theme toggle, CSRF/CSP/HTTPS hardening, and sleep-aware preflight.

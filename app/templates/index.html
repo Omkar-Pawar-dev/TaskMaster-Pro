@@ -40,6 +40,9 @@
                         <button class="nav-link" id="admin-tab" data-bs-toggle="pill"
                             data-bs-target="#admin" type="button" role="tab" aria-controls="admin" aria-selected="false">
                             <i class="bi bi-people" aria-hidden="true"></i> Users
+                            {% if pending_flare_users %}
+                            <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }}</span>
+                            {% endif %}
                         </button>
                     </li>
                     {% endif %}
@@ -91,6 +94,9 @@
                 {% if role_level >= 2 %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="admin-tab">
                     <i class="bi bi-people me-2" aria-hidden="true"></i> Users
+                    {% if pending_flare_users %}
+                    <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }}</span>
+                    {% endif %}
                 </button>
                 {% endif %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="account-tab">
@@ -220,6 +226,20 @@
                                 <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
                                     aria-label="Exact deadline date and time UTC" data-deadline-exact>
                             </div>
+                            {% if message_flares %}
+                            <div class="d-flex flex-wrap align-items-center gap-2 pt-1" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
+                                <span class="small fw-semibold text-secondary">
+                                    <i class="bi bi-tags me-1" aria-hidden="true"></i>Flares
+                                    <span class="fw-normal" data-flare-count>(0/{{ max_flares_per_task }})</span>:
+                                </span>
+                                {% for flare in message_flares %}
+                                <label class="tm-flare-check">
+                                    <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox">
+                                    <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
                         </form>
                     </div>
                     {% endif %}
@@ -242,12 +262,20 @@
                                             value="{{ task.task }}" class="tm-task-input" maxlength="2000" required>
                                         <div class="tm-task-meta">
                                             <span class="fw-medium">{{ task.creator.username }}</span>
+                                            {% if task.creator.has_approved_flare %}
+                                            <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
+                                            </span>
+                                            {% endif %}
                                             <span aria-hidden="true">·</span>
                                             <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
                                             <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
                                                 {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
                                                 <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
                                             </span>
+                                            {% for flare in task.flares %}
+                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                            {% endfor %}
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
                                             <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" aria-label="Update deadline for task {{ task.id }}" data-deadline-mode>
@@ -268,6 +296,23 @@
                                                 style="max-width: 110px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
                                             <input type="datetime-local" name="deadline_exact" value="{{ item.due_input_value }}"
                                                 class="form-control form-control-sm w-auto tm-inline-select d-none" aria-label="Deadline date and time UTC" data-deadline-exact>
+                                            {% if message_flares %}
+                                            <input type="hidden" name="flares_present" value="1">
+                                            <details class="tm-flare-details">
+                                                <summary><i class="bi bi-tags" aria-hidden="true"></i> Flares ({{ task.flares|length }}/{{ max_flares_per_task }})</summary>
+                                                <div class="d-flex flex-wrap gap-1 mt-1" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
+                                                    {% set attached_ids = task.flares|map(attribute='id')|list %}
+                                                    {% for flare in message_flares %}
+                                                    <label class="tm-flare-check">
+                                                        <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox"
+                                                            {% if flare.id in attached_ids %}checked{% endif %}>
+                                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                                    </label>
+                                                    {% endfor %}
+                                                    <span class="small text-secondary ms-1 align-self-center" data-flare-count>({{ task.flares|length }}/{{ max_flares_per_task }})</span>
+                                                </div>
+                                            </details>
+                                            {% endif %}
                                         </div>
                                     </div>
                                 </div>
@@ -296,12 +341,20 @@
                                     <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
                                     <div class="tm-task-meta">
                                         <span class="fw-medium">{{ task.creator.username }}</span>
+                                        {% if task.creator.has_approved_flare %}
+                                        <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                            <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
+                                        </span>
+                                        {% endif %}
                                         <span aria-hidden="true">·</span>
                                         <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
                                         <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
                                             {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
                                             <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
                                         </span>
+                                        {% for flare in task.flares %}
+                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                        {% endfor %}
                                     </div>
                                 </div>
                             </div>
@@ -328,6 +381,93 @@
             <!-- USERS TAB (Level 2+) -->
             {% if role_level >= 2 %}
             <section class="tab-pane fade" id="admin" role="tabpanel" aria-labelledby="admin-tab">
+                <!-- Pending User Flare Approvals Queue -->
+                <div class="tm-card overflow-hidden mb-4">
+                    <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0">
+                                Flare Approvals Queue
+                                {% if pending_flare_users %}
+                                <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }} pending</span>
+                                {% endif %}
+                            </h2>
+                            <p class="small text-secondary mb-0">User role flares remain hidden publicly until approved by a Manager or Superadmin.</p>
+                        </div>
+                    </div>
+                    {% if pending_flare_users %}
+                    <div>
+                        {% for pu in pending_flare_users %}
+                        <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="tm-avatar" aria-hidden="true">{{ pu.username[:2] }}</span>
+                                <span class="fw-semibold">{{ pu.username }}</span>
+                                <span class="small text-secondary">requested</span>
+                                <span class="tm-flare-pill tm-flare-{{ pu.flare_color or 'indigo' }} is-user-flare">
+                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ pu.flare_label }}
+                                </span>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <form action="{{ url_for('flares.approve_user_flare', user_id=pu.id) }}" method="POST" class="d-inline-flex gap-2 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" maxlength="200" placeholder="Optional note" aria-label="Approval note for {{ pu.username }}">
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                                </form>
+                                <form action="{{ url_for('flares.reject_user_flare', user_id=pu.id) }}" method="POST" class="d-inline-flex">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="p-4 text-center small text-secondary">
+                        No pending user flare requests right now.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Message Flares Manager (L2+) -->
+                <div class="tm-card p-4 mb-4">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0">Message Flares</h2>
+                            <p class="small text-secondary mb-0">Create reusable tags (max {{ max_flares_per_task }} attached per task by any L1+ user).</p>
+                        </div>
+                    </div>
+                    <form action="{{ url_for('flares.create_message_flare') }}" method="POST" class="d-flex flex-wrap gap-2 mb-3">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="text" name="name" class="form-control form-control-sm flex-grow-1" style="max-width: 240px;"
+                            placeholder="e.g. Urgent, Blocked, Backend" maxlength="32" required aria-label="New message flare name">
+                        <select name="color" class="form-select form-select-sm w-auto" aria-label="New message flare color">
+                            {% for c in flare_colors %}
+                            <option value="{{ c }}">{{ c|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Add Flare</button>
+                    </form>
+                    {% if message_flares %}
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for flare in message_flares %}
+                        <div class="d-inline-flex align-items-center gap-1 border rounded-3 px-2 py-1" style="border-color: var(--tm-border) !important;">
+                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                            <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1"
+                                aria-label="Delete flare {{ flare.name }}"
+                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                data-confirm-title="Delete flare '{{ flare.name }}'?"
+                                data-confirm-body="This removes the flare from every task that currently uses it."
+                                data-confirm-action="{{ url_for('flares.delete_message_flare', flare_id=flare.id) }}"
+                                data-confirm-cta="Delete Flare">
+                                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="small text-secondary mb-0">No message flares created yet.</p>
+                    {% endif %}
+                </div>
+
                 <div class="row g-4">
                     <div class="col-lg-4">
                         <div class="tm-card p-4">
@@ -387,9 +527,14 @@
                                         {% set u_role_name = 'Superadmin' if u.role_level == 3 else ('Manager' if u.role_level == 2 else 'User') %}
                                         <tr>
                                             <td class="ps-4">
-                                                <div class="d-flex align-items-center gap-2">
+                                                <div class="d-flex align-items-center gap-2 flex-wrap">
                                                     <span class="tm-avatar" aria-hidden="true">{{ u.username[:2] }}</span>
                                                     <span class="fw-semibold">{{ u.username }}</span>
+                                                    {% if u.has_approved_flare %}
+                                                    <span class="tm-flare-pill tm-flare-{{ u.flare_color }} is-user-flare">
+                                                        <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ u.flare_label }}
+                                                    </span>
+                                                    {% endif %}
                                                 </div>
                                             </td>
                                             <td>
@@ -483,6 +628,49 @@
                             </div>
                             {% endif %}
                         </div>
+
+                        {% if role_level >= 1 and current_user_obj %}
+                        <div class="tm-card p-4 mb-3">
+                            <h3 class="h6 fw-bold mb-1">My Role Flare</h3>
+                            <p class="small text-secondary mb-3">
+                                Request a role badge displayed next to your name. Editing your flare resets it to <strong>Pending</strong> and hides it publicly until a Manager or Superadmin approves it.
+                            </p>
+                            {% if current_user_obj.flare_label %}
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                <span class="tm-flare-pill tm-flare-{{ current_user_obj.flare_color or 'indigo' }} is-user-flare">
+                                    {{ current_user_obj.flare_label }}
+                                </span>
+                                {% if current_user_obj.flare_status == 'approved' %}
+                                <span class="badge text-bg-success">Approved</span>
+                                {% elif current_user_obj.flare_status == 'pending' %}
+                                <span class="badge text-bg-warning">Pending approval</span>
+                                {% elif current_user_obj.flare_status == 'rejected' %}
+                                <span class="badge text-bg-danger">Rejected</span>
+                                {% endif %}
+                                {% if current_user_obj.flare_review_note %}
+                                <span class="small text-secondary">Note: {{ current_user_obj.flare_review_note }}</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                            <form action="{{ url_for('flares.request_user_flare') }}" method="POST" class="d-flex flex-wrap gap-2 align-items-end">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="flex-grow-1" style="min-width: 170px;">
+                                    <label for="userFlareLabel" class="form-label small mb-1">Role label (leave blank to clear)</label>
+                                    <input type="text" id="userFlareLabel" name="flare_label" class="form-control form-control-sm"
+                                        value="{{ current_user_obj.flare_label or '' }}" maxlength="32" placeholder="e.g. Frontend Lead">
+                                </div>
+                                <div>
+                                    <label for="userFlareColor" class="form-label small mb-1">Color</label>
+                                    <select id="userFlareColor" name="flare_color" class="form-select form-select-sm w-auto">
+                                        {% for c in flare_colors %}
+                                        <option value="{{ c }}" {% if (current_user_obj.flare_color or 'indigo') == c %}selected{% endif %}>{{ c|capitalize }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Submit for Approval</button>
+                            </form>
+                        </div>
+                        {% endif %}
 
                         <div class="tm-card p-4">
                             <h3 class="h6 fw-bold mb-2">Security &amp; Workspace Features</h3>
