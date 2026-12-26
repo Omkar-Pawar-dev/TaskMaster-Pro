@@ -1,18 +1,25 @@
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
 from app.models import User, Todo
 from app import db
 from app.decorators import requires_level
-from datetime import datetime, timedelta
 
 tasks_bp = Blueprint('tasks', __name__)
+TASK_TTL_HOURS = 48
+
+
+def _now_utc_naive():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 @tasks_bp.route('/')
 def index():
     if 'role_level' not in session:
         return redirect(url_for('auth.login'))
-    
-    # Auto-delete tasks older than 2 days
-    expiration_date = datetime.utcnow() - timedelta(days=2)
+
+    now = _now_utc_naive()
+    # Auto-delete tasks older than 48 hours
+    expiration_date = now - timedelta(hours=TASK_TTL_HOURS)
     expired_tasks = Todo.query.filter(Todo.date_created < expiration_date).all()
     for task in expired_tasks:
         db.session.delete(task)
@@ -20,34 +27,64 @@ def index():
         db.session.commit()
 
     tasks = Todo.query.order_by(Todo.date_created.desc()).all()
-    all_users = User.query.all()
-    return render_template('index.html', tasks=tasks, all_users=all_users)
+    task_items = []
+    for task in tasks:
+        age = max(timedelta(0), now - task.date_created)
+        remaining = max(timedelta(0), timedelta(hours=TASK_TTL_HOURS) - age)
+        hours_left = int(remaining.total_seconds() // 3600)
+        minutes_left = int((remaining.total_seconds() % 3600) // 60)
+        if hours_left >= 1:
+            expiry_label = f"{hours_left}h left"
+        else:
+            expiry_label = f"{max(1, minutes_left)}m left"
+        task_items.append({
+            "task": task,
+            "expiry_label": expiry_label,
+            "expiring_soon": hours_left < 6,
+        })
+
+    all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
+    return render_template(
+        'index.html',
+        tasks=tasks,
+        task_items=task_items,
+        all_users=all_users,
+    )
+
 
 @tasks_bp.route('/add', methods=['POST'])
 @requires_level(1)
 def add_task():
-    task_content = request.form.get('new_task')
+    task_content = (request.form.get('new_task') or '').strip()
     if task_content:
         new_task = Todo(task=task_content, user_id=session.get('user_id'))
         db.session.add(new_task)
         db.session.commit()
+        flash("Task added.", "success")
+    else:
+        flash("Please enter a task description.", "error")
     return redirect(url_for('tasks.index'))
+
 
 @tasks_bp.route('/edit/<int:task_id>', methods=['POST'])
 @requires_level(2)
 def edit_task(task_id):
-    task_to_edit = Todo.query.get_or_404(task_id)
-    new_content = request.form.get('updated_task')
+    task_to_edit = db.get_or_404(Todo, task_id)
+    new_content = (request.form.get('updated_task') or '').strip()
     if new_content:
         task_to_edit.task = new_content
         db.session.commit()
-        flash("Task updated!")
+        flash("Task updated.", "success")
+    else:
+        flash("Task description cannot be empty.", "error")
     return redirect(url_for('tasks.index'))
+
 
 @tasks_bp.route('/delete/<int:task_id>', methods=['POST'])
 @requires_level(2)
 def delete_task(task_id):
-    task_to_delete = Todo.query.get_or_404(task_id)
+    task_to_delete = db.get_or_404(Todo, task_id)
     db.session.delete(task_to_delete)
     db.session.commit()
+    flash("Task deleted.", "info")
     return redirect(url_for('tasks.index'))

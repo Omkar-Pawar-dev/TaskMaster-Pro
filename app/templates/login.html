@@ -1,82 +1,168 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskMaster Pro | Login</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); height: 100vh; display: flex; align-items: center; }
-        .login-card { border: none; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
-        .hidden { display: none; }
-        
-        /* The requested half-transparent hint */
-        .credential-hint {
-            font-size: 0.85rem;
-            color: #000; /* Darker color so it's readable but transparent */
-            opacity: 0.5; /* Half transparent */
-            text-align: center;
-            margin-top: -10px;
-            margin-bottom: 15px;
-        }
-    </style>
+    <title>Sign In · TaskMaster Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body>
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-md-5">
-                <div class="card login-card p-4">
-                    <div class="card-body">
-                        <h2 class="text-center fw-bold text-primary mb-4">TaskMaster Pro</h2>
-                        <div id="service-wake-status" class="alert alert-info d-none" role="status" aria-live="polite"></div>
-                        <form method="POST" action="{{ url_for('auth.login') }}">
-                            <div class="mb-4">
-                                <label class="form-label fw-semibold">Access Role</label>
-                                <select name="role" id="roleSelect" class="form-select" onchange="toggleFields()">
-                                    <option value="0">Level 0: Guest</option>
-                                    <option value="1">Level 1: Standard</option>
-                                    <option value="2">Level 2: Manager</option>
-                                    <option value="3">Level 3: Superadmin</option>
-                                </select>
-                            </div>
-                            
-                            <div id="credentials" class="hidden">
-                                <input type="text" name="username" class="form-control mb-3" placeholder="Username">
-                                <input type="password" name="password" class="form-control mb-3" placeholder="Password">
-                                
-                                <div id="hintLine" class="credential-hint"></div>
-                            </div>
-                            
-                            <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">Enter System</button>
-                        </form>
+
+<body class="tm-auth-body">
+    <main class="tm-auth-shell" aria-label="TaskMaster Pro sign in">
+        <section class="tm-auth-hero" aria-hidden="true">
+            <div>
+                <div class="tm-brand text-white mb-5">
+                    <span class="tm-brand-icon">
+                        <i class="bi bi-check2-square"></i>
+                    </span>
+                    <span class="fs-5">TaskMaster Pro</span>
+                </div>
+                <h1 class="mb-3">Shared team tasks, built with clear role control.</h1>
+                <p class="mb-4" style="color: #c7d2fe;">
+                    Coordinate quickly without clutter. Tasks automatically clear after 48 hours so your board stays focused on what matters right now.
+                </p>
+            </div>
+
+            <div class="d-flex flex-column gap-3">
+                <div class="tm-auth-feature">
+                    <span class="tm-auth-feature-icon"><i class="bi bi-shield-check"></i></span>
+                    <div>
+                        <div class="fw-semibold text-white">Automatic role detection</div>
+                        <div class="small" style="color: #c7d2fe;">Sign in once — permissions apply automatically from your account.</div>
+                    </div>
+                </div>
+                <div class="tm-auth-feature">
+                    <span class="tm-auth-feature-icon"><i class="bi bi-clock-history"></i></span>
+                    <div>
+                        <div class="fw-semibold text-white">48-hour auto-expiry</div>
+                        <div class="small" style="color: #c7d2fe;">Live countdown pills keep every active task timely and actionable.</div>
+                    </div>
+                </div>
+                <div class="tm-auth-feature">
+                    <span class="tm-auth-feature-icon"><i class="bi bi-eye"></i></span>
+                    <div>
+                        <div class="fw-semibold text-white">Read-only Guest access</div>
+                        <div class="small" style="color: #c7d2fe;">Share visibility instantly with zero account setup required.</div>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
 
+        <section class="tm-auth-panel">
+            <div class="tm-brand mb-4 d-md-none">
+                <span class="tm-brand-icon">
+                    <i class="bi bi-check2-square"></i>
+                </span>
+                <span class="fs-5">TaskMaster Pro</span>
+            </div>
+
+            <h2 class="h4 fw-bold mb-1" id="signin-heading">Sign in to your workspace</h2>
+            <p class="text-secondary small mb-4">Enter your account credentials to continue.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            {% set alert_class = 'tm-alert-error' if category == 'error' else ('tm-alert-success' if category == 'success' else 'tm-alert-info') %}
+            {% set icon_class = 'bi-exclamation-circle-fill' if category == 'error' else ('bi-check-circle-fill' if category == 'success' else 'bi-info-circle-fill') %}
+            <div class="alert {{ alert_class }} alert-dismissible fade show py-2 px-3 mb-3"
+                role="{{ 'alert' if category == 'error' else 'status' }}"
+                aria-live="{{ 'assertive' if category == 'error' else 'polite' }}">
+                <i class="bi {{ icon_class }} flex-shrink-0 mt-1" aria-hidden="true"></i>
+                <div class="flex-grow-1">{{ message }}</div>
+                <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
+
+            <form method="POST" action="{{ url_for('auth.login') }}" aria-labelledby="signin-heading">
+                <div class="mb-3">
+                    <label for="username" class="form-label">Username</label>
+                    <input type="text" id="username" name="username" class="form-control"
+                        value="{{ last_username or '' }}"
+                        placeholder="Enter your username"
+                        autocomplete="username"
+                        spellcheck="false"
+                        autocorrect="off"
+                        autocapitalize="none"
+                        enterkeyhint="next"
+                        required>
+                </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="tm-password-wrap">
+                        <input type="password" id="password" name="password" class="form-control"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            enterkeyhint="done"
+                            required>
+                        <button type="button" class="tm-password-toggle" id="toggleLoginPassword"
+                            aria-label="Show password" aria-pressed="false" aria-controls="password">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-tm-primary w-100">
+                    Sign In
+                </button>
+            </form>
+
+            <div class="tm-divider">OR</div>
+
+            <form method="POST" action="{{ url_for('auth.login') }}" aria-label="Guest access">
+                <input type="hidden" name="role" value="0">
+                <button type="submit" class="btn btn-tm-secondary w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    Continue as Guest (Read-only)
+                </button>
+            </form>
+
+            <details class="tm-role-help">
+                <summary>
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    How access levels work
+                </summary>
+                <ul class="list-unstyled mt-2 mb-0 d-flex flex-column gap-1 small">
+                    <li><strong>Guest (L0):</strong> View active tasks only.</li>
+                    <li><strong>User (L1):</strong> Add tasks and update own password.</li>
+                    <li><strong>Manager (L2):</strong> Edit/delete tasks and manage L1 users.</li>
+                    <li><strong>Superadmin (L3):</strong> Full workspace and password reset access.</li>
+                </ul>
+                <p class="mt-2 mb-0 small text-secondary">Forgot your password? Ask a Superadmin to reset it.</p>
+            </details>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        function toggleFields() {
-            const role = document.getElementById('roleSelect').value;
-            const creds = document.getElementById('credentials');
-            const hint = document.getElementById('hintLine');
-            
-            // Original visibility logic
-            creds.classList.toggle('hidden', role === "0");
-
-            // New logic for your specific ID/Pass hints
-            if (role === "1") {
-                hint.innerText = "Hint: l1 / l1";
-            } else if (role === "2") {
-                hint.innerText = "Hint: l2 / l2";
-            } else {
-                hint.innerText = "";
-            }
-        }
-        
-        // Ensure initial state is correct on load
-        toggleFields();
+        (() => {
+            const toggle = document.getElementById("toggleLoginPassword");
+            const input = document.getElementById("password");
+            if (!toggle || !input) return;
+            toggle.addEventListener("click", () => {
+                const show = input.type === "password";
+                input.type = show ? "text" : "password";
+                toggle.setAttribute("aria-pressed", String(show));
+                toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                const icon = toggle.querySelector("i");
+                if (icon) {
+                    icon.classList.toggle("bi-eye", !show);
+                    icon.classList.toggle("bi-eye-slash", show);
+                }
+            });
+        })();
     </script>
     <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>
+
 </html>

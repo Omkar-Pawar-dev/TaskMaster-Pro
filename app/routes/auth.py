@@ -4,57 +4,84 @@ from app import db
 
 auth_bp = Blueprint('auth', __name__)
 
+
+def _parse_role(role_raw):
+    if role_raw is None or str(role_raw).strip() == "":
+        return None
+    try:
+        return int(role_raw)
+    except (TypeError, ValueError):
+        return "invalid"
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
-    if request.method == 'POST':
-        role_raw = request.form.get('role')
-        if role_raw is None:
-            flash("Please select a role.")
-            return render_template('login.html')
-            
-        role = int(role_raw)
-        if role == 0:
-            session.clear()
-            session['role_level'] = 0
-            session['username'] = 'Guest'
+    if request.method == 'GET':
+        if 'role_level' in session:
             return redirect(url_for('tasks.index'))
-            
-        username = request.form.get('username')
-        password = request.form.get('password')
-        user = User.query.filter_by(username=username).first()
-        
-        if user and user.check_password(password) and user.role_level == role:
-            session.clear()
-            session['user_id'] = user.id
-            session['role_level'] = user.role_level
-            session['username'] = user.username
-            return redirect(url_for('tasks.index'))
-        
-        flash('Invalid credentials or role selection')
-    return render_template('login.html')
+        return render_template('login.html')
+
+    role = _parse_role(request.form.get('role'))
+    if role == "invalid":
+        flash("Invalid role selection. Please try again.", "error")
+        return render_template('login.html'), 400
+
+    # Dedicated Guest sign-in (role=0)
+    if role == 0:
+        session.clear()
+        session['role_level'] = 0
+        session['username'] = 'Guest'
+        return redirect(url_for('tasks.index'))
+
+    # Standard credential sign-in: resolve role automatically from the database
+    # (while honoring an optional explicit role field if supplied by legacy clients).
+    username = (request.form.get('username') or '').strip()
+    password = request.form.get('password') or ''
+
+    if not username or not password:
+        flash("Please enter both your username and password.", "error")
+        return render_template('login.html', last_username=username), 400
+
+    user = User.query.filter_by(username=username).first()
+    if user and user.check_password(password) and (role is None or user.role_level == role):
+        session.clear()
+        session['user_id'] = user.id
+        session['role_level'] = user.role_level
+        session['username'] = user.username
+        return redirect(url_for('tasks.index'))
+
+    flash("Invalid username or password. Please check your credentials and try again.", "error")
+    return render_template('login.html', last_username=username), 401
+
 
 @auth_bp.route('/logout')
 def logout():
     session.clear()
+    flash("You have been signed out.", "info")
     return redirect(url_for('auth.login'))
+
 
 @auth_bp.route('/change_password', methods=['POST'])
 def change_password():
     user_id = session.get('user_id')
     if not user_id:
-        flash("You must be logged in.")
+        flash("You must be signed in to change your password.", "error")
         return redirect(url_for('auth.login'))
 
-    new_password = request.form.get('new_password')
-    confirm_password = request.form.get('confirm_password')
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
 
-    if not new_password or new_password != confirm_password:
-        flash("Passwords do not match!")
+    if not new_password.strip():
+        flash("New password cannot be empty.", "error")
         return redirect(url_for('tasks.index'))
 
-    user = User.query.get(user_id)
+    if new_password != confirm_password:
+        flash("Passwords do not match. Please try again.", "error")
+        return redirect(url_for('tasks.index'))
+
+    user = db.session.get(User, user_id)
     if user:
         user.set_password(new_password)
         db.session.commit()
-        flash("Password updated successfully!")
+        flash("Password updated successfully.", "success")
     return redirect(url_for('tasks.index'))

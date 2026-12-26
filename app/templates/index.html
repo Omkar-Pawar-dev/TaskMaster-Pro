@@ -1,318 +1,554 @@
+{% set role_level = session.get('role_level', 0)|int %}
+{% set role_name = 'Superadmin' if role_level == 3 else ('Manager' if role_level == 2 else ('User' if role_level == 1 else 'Guest')) %}
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskMaster Pro | Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <style>
-        body {
-            background-color: #f4f7f6;
-            font-family: 'Inter', sans-serif;
-        }
-
-        .card {
-            border-radius: 15px;
-            border: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-
-        .task-input-inline {
-            border: 1px solid transparent;
-            background: transparent;
-            width: 100%;
-            padding: 5px;
-            transition: 0.2s;
-        }
-
-        .task-input-inline:focus {
-            outline: none;
-            border-bottom: 1px solid #0d6efd;
-        }
-
-        /* Sidebar Styling */
-        .offcanvas {
-            width: 280px !important;
-            border-right: none;
-        }
-
-        .nav-pills .nav-link {
-            color: #495057;
-            font-weight: 500;
-            margin-bottom: 5px;
-            border-radius: 8px;
-        }
-
-        .nav-pills .nav-link.active {
-            background-color: #0d6efd;
-            color: white;
-        }
-
-        .nav-pills .nav-link:hover:not(.active) {
-            background-color: #e9ecef;
-        }
-
-        .sidebar-footer {
-            border-top: 1px solid #dee2e6;
-            padding-top: 1rem;
-            margin-top: auto;
-        }
-    </style>
+    <title>Dashboard · TaskMaster Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 
 <body>
-
-    <nav class="navbar navbar-dark bg-dark mb-4 py-3 shadow-sm">
-        <div class="container">
-            <span class="navbar-brand fw-bold"><i class="bi bi-check2-square me-2"></i>TaskMaster Pro</span>
-            <div class="d-flex align-items-center">
-                <span class="badge me-3 d-none d-sm-inline
-                {% if session['role_level']|int == 3 %}bg-danger
-                {% elif session['role_level']|int == 2 %}bg-warning text-dark
-                {% elif session['role_level']|int == 1 %}bg-success
-                {% else %}bg-secondary{% endif %}">
-                    L{{ session['role_level'] }}: {{ session['username'] }}
+    <!-- Top App Bar -->
+    <header class="tm-navbar">
+        <div class="container py-2 py-md-3 d-flex align-items-center justify-content-between gap-3">
+            <a class="tm-brand" href="{{ url_for('tasks.index') }}">
+                <span class="tm-brand-icon" aria-hidden="true">
+                    <i class="bi bi-check2-square"></i>
                 </span>
-                <button class="btn btn-outline-light btn-sm px-3" type="button" data-bs-toggle="offcanvas"
-                    data-bs-target="#sidebarMenu">
-                    <i class="bi bi-list me-1"></i> Menu
+                <span>TaskMaster Pro</span>
+            </a>
+
+            <!-- Desktop Inline Tabs -->
+            <nav class="d-none d-md-block" aria-label="Dashboard sections">
+                <ul class="nav tm-nav-tabs" id="desktopTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tasks-tab" data-bs-toggle="pill"
+                            data-bs-target="#tasks" type="button" role="tab" aria-controls="tasks" aria-selected="true">
+                            <i class="bi bi-list-check" aria-hidden="true"></i> Tasks
+                        </button>
+                    </li>
+                    {% if role_level >= 2 %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="admin-tab" data-bs-toggle="pill"
+                            data-bs-target="#admin" type="button" role="tab" aria-controls="admin" aria-selected="false">
+                            <i class="bi bi-people" aria-hidden="true"></i> Users
+                        </button>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="account-tab" data-bs-toggle="pill"
+                            data-bs-target="#account" type="button" role="tab" aria-controls="account" aria-selected="false">
+                            <i class="bi bi-person-gear" aria-hidden="true"></i> Account
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+
+            <!-- User & Logout -->
+            <div class="d-flex align-items-center gap-2">
+                <span class="tm-role-badge tm-role-{{ role_level }} d-none d-sm-inline-flex">
+                    <i class="bi bi-circle-fill" style="font-size: 0.45rem;" aria-hidden="true"></i>
+                    {{ role_name }} · {{ session['username'] }}
+                </span>
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1 fw-semibold">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out
+                </a>
+                <button class="btn btn-sm btn-outline-secondary d-md-none" type="button"
+                    data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="Open menu">
+                    <i class="bi bi-list fs-5" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <div class="offcanvas offcanvas-end shadow" tabindex="-1" id="sidebarMenu">
-        <div class="offcanvas-header border-bottom 
-        {% if session['role_level']|int == 3 %}bg-danger-subtle
-        {% elif session['role_level']|int == 2 %}bg-warning-subtle
-        {% elif session['role_level']|int == 1 %}bg-success-subtle
-        {% endif %}">
-            <h5 class="offcanvas-title fw-bold">
-                <i class="bi bi-person-circle me-2"></i>{{ session['username'] }}
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    <!-- Mobile Slide-Over Menu -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">
+        <div class="offcanvas-header border-bottom">
+            <div>
+                <h5 class="offcanvas-title fw-bold mb-1" id="mobileMenuLabel">{{ session['username'] }}</h5>
+                <span class="tm-role-badge tm-role-{{ role_level }}">{{ role_name }} (L{{ role_level }})</span>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close menu"></button>
         </div>
         <div class="offcanvas-body d-flex flex-column">
-            <ul class="nav nav-pills flex-column mb-auto" id="dashboardTabs" role="tablist">
-                <li class="nav-item">
-                    <button class="nav-link nav-link-close active w-100 text-start" id="tasks-tab" data-bs-toggle="pill"
-                        data-bs-target="#tasks" type="button">
-                        <i class="bi bi-list-check me-2"></i> Tasks
-                    </button>
-                </li>
-                {% if session.get('role_level', 0)|int >= 2 %}
-                <li class="nav-item">
-                    <button class="nav-link nav-link-close w-100 text-start" id="admin-tab" data-bs-toggle="pill"
-                        data-bs-target="#admin" type="button">
-                        <i class="bi bi-people me-2"></i> User Management
-                    </button>
-                </li>
+            <div class="d-grid gap-2 mb-auto">
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="tasks-tab">
+                    <i class="bi bi-list-check me-2" aria-hidden="true"></i> Tasks
+                </button>
+                {% if role_level >= 2 %}
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="admin-tab">
+                    <i class="bi bi-people me-2" aria-hidden="true"></i> Users
+                </button>
                 {% endif %}
-                <li class="nav-item">
-                    <button class="nav-link nav-link-close w-100 text-start" id="account-tab" data-bs-toggle="pill"
-                        data-bs-target="#account" type="button">
-                        <i class="bi bi-gear me-2"></i> My Account
-                    </button>
-                </li>
-            </ul>
-            <div class="sidebar-footer">
-                <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger w-100 fw-bold">
-                    <i class="bi bi-box-arrow-right me-2"></i> Logout
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="account-tab">
+                    <i class="bi bi-person-gear me-2" aria-hidden="true"></i> Account
+                </button>
+            </div>
+            <div class="border-top pt-3 mt-3">
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger w-100 fw-semibold">
+                    <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i> Sign out
                 </a>
             </div>
         </div>
     </div>
 
-    <div class="container">
-        {% with messages = get_flashed_messages() %}
-        {% if messages %}{% for message in messages %}
-        <div class="alert alert-primary alert-dismissible fade show border-0 shadow-sm" role="alert">
-            {{ message }} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <main class="container py-4">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        {% set alert_class = 'tm-alert-error' if category == 'error' else ('tm-alert-success' if category == 'success' else 'tm-alert-info') %}
+        {% set icon_class = 'bi-exclamation-circle-fill' if category == 'error' else ('bi-check-circle-fill' if category == 'success' else 'bi-info-circle-fill') %}
+        <div class="alert {{ alert_class }} alert-dismissible fade show py-2 px-3 mb-3"
+            role="{{ 'alert' if category == 'error' else 'status' }}"
+            aria-live="{{ 'assertive' if category == 'error' else 'polite' }}">
+            <i class="bi {{ icon_class }} flex-shrink-0 mt-1" aria-hidden="true"></i>
+            <div class="flex-grow-1">{{ message }}</div>
+            <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
         </div>
-        {% endfor %}{% endif %}
+        {% endfor %}
+        {% endif %}
         {% endwith %}
 
-        <div id="service-wake-status" class="alert alert-info d-none" role="status" aria-live="polite"></div>
+        <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
 
-        <div class="tab-content" id="dashboardTabsContent">
-
-            <div class="tab-pane fade show active" id="tasks" role="tabpanel">
-                <div class="card p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h5 class="fw-bold mb-0">Active Tasks</h5>
-                        <small class="text-muted"><i class="bi bi-clock-history"></i> 48h Auto-Expiry</small>
+        <!-- Summary Metrics Row -->
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-4">
+                <div class="tm-stat">
+                    <div>
+                        <div class="tm-stat-label">Active Tasks</div>
+                        <div class="tm-stat-value">{{ task_items|length }}</div>
                     </div>
-
-                    <ul class="list-group list-group-flush">
-                        {% for task in tasks %}
-                        <li class="list-group-item py-3 px-0 border-light">
-                            <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST">
-                                <div class="row align-items-center">
-                                    <div class="col">
-                                        <input type="text" name="updated_task" value="{{ task.task }}"
-                                            class="task-input-inline" {% if session.get('role_level', 0)|int <=1 %}
-                                            readonly {% endif %} required>
-                                        <div class="small text-muted mt-1" style="font-size: 0.7rem;">
-                                            {{ task.creator.username }} • {{ task.date_created.strftime('%H:%M, %d %b')
-                                            }}
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        {% if session.get('role_level', 0)|int > 1 %}
-                                        <button type="submit"
-                                            class="btn btn-sm btn-link text-primary text-decoration-none p-0 me-2">Update</button>
-                                        {% endif %}
-                            </form>
-                            {% if session.get('role_level', 0)|int >= 2 %}
-                            <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST"
-                                class="d-inline">
-                                <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0"
-                                    onclick="return confirm('Delete task?')">Delete</button>
-                            </form>
-                            {% endif %}
+                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
                 </div>
             </div>
-            </li>
-            {% endfor %}
-            </ul>
-
-            {% if session.get('role_level', 0)|int >= 1 %}
-            <form action="{{ url_for('tasks.add_task') }}" method="POST" class="mt-4">
-                <div class="input-group">
-                    <input type="text" name="new_task" class="form-control border-0 bg-light"
-                        placeholder="What needs to be done?" required>
-                    <button class="btn btn-primary px-4" type="submit">Add Task</button>
+            <div class="col-6 col-sm-4">
+                <div class="tm-stat">
+                    <div>
+                        <div class="tm-stat-label">Auto-Expiry</div>
+                        <div class="tm-stat-value">48 hours</div>
+                    </div>
+                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
                 </div>
-            </form>
-            {% endif %}
+            </div>
+            <div class="col-6 col-sm-4">
+                <div class="tm-stat">
+                    <div>
+                        <div class="tm-stat-label">Access Level</div>
+                        <div class="tm-stat-value">{{ role_name }}</div>
+                    </div>
+                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                </div>
+            </div>
         </div>
-    </div>
 
-    {% if session.get('role_level', 0)|int >= 2 %}
-    <div class="tab-pane fade" id="admin" role="tabpanel">
-        <div class="row">
-            <div class="col-md-4">
-                <div class="card p-4 mb-4">
-                    <h6 class="fw-bold mb-3">Add User</h6>
-                    <form action="{{ url_for('admin.create_user') }}" method="POST">
-                        <input type="text" name="username" class="form-control mb-2" placeholder="Username" required>
-                        <input type="password" name="password" class="form-control mb-2" placeholder="Password"
-                            required>
-                        <select name="target_level" class="form-select mb-3">
-                            <option value="1">Standard (L1)</option>
-                            {% if session['role_level']|int == 3 %}<option value="2">Manager (L2)</option>{% endif %}
-                        </select>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold">Create User</button>
+        <div class="tab-content" id="dashboardTabsContent">
+            <!-- TASKS TAB -->
+            <section class="tab-pane fade show active" id="tasks" role="tabpanel" aria-labelledby="tasks-tab">
+                <div class="tm-card overflow-hidden">
+                    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div>
+                            <h1 class="h5 fw-bold mb-0">Shared Task Board</h1>
+                            <p class="small text-secondary mb-0">Tasks automatically expire 48 hours after creation.</p>
+                        </div>
+                        {% if role_level == 0 %}
+                        <span class="tm-role-badge tm-role-0">
+                            <i class="bi bi-eye" aria-hidden="true"></i> Read-only mode
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {% if role_level >= 1 %}
+                    <div class="p-3 p-md-4 border-bottom" style="background: var(--tm-surface-subtle);">
+                        <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task" class="d-flex flex-column flex-sm-row gap-2">
+                            <label for="newTaskInput" class="visually-hidden">New task description</label>
+                            <input type="text" id="newTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
+                                placeholder="What needs to be done?" maxlength="2000" required>
+                            <button class="btn btn-tm-primary px-4 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" type="submit">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Task
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
+
+                    {% if task_items %}
+                    <div role="list" aria-label="Active tasks">
+                        {% for item in task_items %}
+                        {% set task = item.task %}
+                        <div class="tm-task-row" role="listitem">
+                            {% if role_level >= 2 %}
+                            <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST"
+                                class="tm-task-edit-form" aria-label="Edit task {{ task.id }}">
+                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <label for="task-input-{{ task.id }}" class="visually-hidden">Task description</label>
+                                        <input type="text" id="task-input-{{ task.id }}" name="updated_task"
+                                            value="{{ task.task }}" class="tm-task-input" maxlength="2000" required>
+                                        <div class="tm-task-meta">
+                                            <span class="fw-medium">{{ task.creator.username }}</span>
+                                            <span aria-hidden="true">·</span>
+                                            <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
+                                            <span class="tm-expiry-pill {% if item.expiring_soon %}is-soon{% endif %}">
+                                                <i class="bi bi-clock" aria-hidden="true"></i> {{ item.expiry_label }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-sm-2">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
+                                        Save
+                                    </button>
+                                </div>
+                            </form>
+                            <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST"
+                                class="flex-shrink-0" aria-label="Delete task {{ task.id }}">
+                                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
+                                    data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                    data-confirm-title="Delete task?"
+                                    data-confirm-body="This will permanently remove this task for everyone on the board."
+                                    data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
+                                    data-confirm-cta="Delete Task">
+                                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                                    <span class="visually-hidden">Delete task</span>
+                                </button>
+                            </form>
+                            {% else %}
+                            <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
+                                    <div class="tm-task-meta">
+                                        <span class="fw-medium">{{ task.creator.username }}</span>
+                                        <span aria-hidden="true">·</span>
+                                        <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
+                                        <span class="tm-expiry-pill {% if item.expiring_soon %}is-soon{% endif %}">
+                                            <i class="bi bi-clock" aria-hidden="true"></i> {{ item.expiry_label }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="tm-empty-state">
+                        <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-clipboard-check"></i></div>
+                        <h2 class="h6 fw-bold text-dark mb-1">All caught up</h2>
+                        <p class="small mb-0">
+                            {% if role_level >= 1 %}
+                            No active tasks right now. Add your first task above to get started.
+                            {% else %}
+                            No active tasks right now. Check back later for updates.
+                            {% endif %}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- USERS TAB (Level 2+) -->
+            {% if role_level >= 2 %}
+            <section class="tab-pane fade" id="admin" role="tabpanel" aria-labelledby="admin-tab">
+                <div class="row g-4">
+                    <div class="col-lg-4">
+                        <div class="tm-card p-4">
+                            <h2 class="h6 fw-bold mb-1" id="create-user-heading">Add Team Member</h2>
+                            <p class="small text-secondary mb-3">Create a new account with role-appropriate access.</p>
+                            <form action="{{ url_for('admin.create_user') }}" method="POST" aria-labelledby="create-user-heading">
+                                <div class="mb-3">
+                                    <label for="newUsername" class="form-label">Username</label>
+                                    <input type="text" id="newUsername" name="username" class="form-control"
+                                        placeholder="e.g. alex" autocomplete="off" spellcheck="false" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="newUserPassword" class="form-label">Temporary password</label>
+                                    <div class="tm-password-wrap">
+                                        <input type="password" id="newUserPassword" name="password" class="form-control"
+                                            placeholder="Enter a password" autocomplete="new-password" required>
+                                        <button type="button" class="tm-password-toggle" data-toggle-target="newUserPassword"
+                                            aria-label="Show password" aria-pressed="false" aria-controls="newUserPassword">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="targetLevel" class="form-label">Role</label>
+                                    <select id="targetLevel" name="target_level" class="form-select">
+                                        <option value="1">Standard User (L1)</option>
+                                        {% if role_level == 3 %}
+                                        <option value="2">Manager (L2)</option>
+                                        {% endif %}
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-tm-primary w-100">Create User</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-8">
+                        <div class="tm-card overflow-hidden">
+                            <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-0">Registered Users</h2>
+                                    <p class="small text-secondary mb-0">{{ all_users|length }} account{{ '' if all_users|length == 1 else 's' }} configured.</p>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr class="small text-secondary">
+                                            <th class="ps-4">USER</th>
+                                            <th>ROLE</th>
+                                            <th class="text-end pe-4">ACTIONS</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for u in all_users %}
+                                        {% set u_role_name = 'Superadmin' if u.role_level == 3 else ('Manager' if u.role_level == 2 else 'User') %}
+                                        <tr>
+                                            <td class="ps-4">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="tm-avatar" aria-hidden="true">{{ u.username[:2] }}</span>
+                                                    <span class="fw-semibold">{{ u.username }}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="tm-role-badge tm-role-{{ u.role_level }}">
+                                                    {{ u_role_name }} (L{{ u.role_level }})
+                                                </span>
+                                            </td>
+                                            <td class="text-end pe-4">
+                                                <div class="d-inline-flex align-items-center gap-2">
+                                                    {% if role_level == 3 %}
+                                                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
+                                                        data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
+                                                        data-reset-user="{{ u.username }}"
+                                                        data-reset-action="{{ url_for('admin.reset_password', user_id=u.id) }}">
+                                                        Reset Password
+                                                    </button>
+                                                    {% endif %}
+                                                    {% if role_level > u.role_level %}
+                                                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
+                                                        data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                        data-confirm-title="Remove {{ u.username }}?"
+                                                        data-confirm-body="This user will lose access immediately. Their account cannot be recovered."
+                                                        data-confirm-action="{{ url_for('admin.delete_user', user_id=u.id) }}"
+                                                        data-confirm-cta="Remove User">
+                                                        Remove
+                                                    </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- ACCOUNT TAB -->
+            <section class="tab-pane fade" id="account" role="tabpanel" aria-labelledby="account-tab">
+                <div class="row justify-content-center">
+                    <div class="col-md-7 col-lg-6">
+                        <div class="tm-card p-4">
+                            <div class="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                                <span class="tm-avatar" style="width: 48px; height: 48px; font-size: 1rem;" aria-hidden="true">
+                                    {{ session['username'][:2] }}
+                                </span>
+                                <div>
+                                    <h2 class="h5 fw-bold mb-0">{{ session['username'] }}</h2>
+                                    <span class="tm-role-badge tm-role-{{ role_level }} mt-1">{{ role_name }} (Level {{ role_level }})</span>
+                                </div>
+                            </div>
+
+                            {% if role_level >= 1 %}
+                            <h3 class="h6 fw-bold mb-3" id="change-password-heading">Change My Password</h3>
+                            <form action="{{ url_for('auth.change_password') }}" method="POST" aria-labelledby="change-password-heading" id="changePasswordForm">
+                                <div class="mb-3">
+                                    <label for="changeNewPassword" class="form-label">New password</label>
+                                    <div class="tm-password-wrap">
+                                        <input type="password" id="changeNewPassword" name="new_password" class="form-control"
+                                            placeholder="Enter new password" autocomplete="new-password" required>
+                                        <button type="button" class="tm-password-toggle" data-toggle-target="changeNewPassword"
+                                            aria-label="Show password" aria-pressed="false" aria-controls="changeNewPassword">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="changeConfirmPassword" class="form-label">Confirm new password</label>
+                                    <div class="tm-password-wrap">
+                                        <input type="password" id="changeConfirmPassword" name="confirm_password" class="form-control"
+                                            placeholder="Re-enter new password" autocomplete="new-password" required>
+                                        <button type="button" class="tm-password-toggle" data-toggle-target="changeConfirmPassword"
+                                            aria-label="Show password" aria-pressed="false" aria-controls="changeConfirmPassword">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <p class="small mb-3 d-none" id="passwordMatchMsg" role="status" aria-live="polite"></p>
+                                <button type="submit" class="btn btn-tm-primary w-100 mt-2">Update Password</button>
+                            </form>
+                            {% else %}
+                            <div class="text-center py-4 text-secondary">
+                                <i class="bi bi-shield-lock fs-2 d-block mb-2" aria-hidden="true"></i>
+                                <p class="fw-semibold text-dark mb-1">Guest session</p>
+                                <p class="small mb-3">You are browsing in read-only mode. Sign in with an account to add tasks or manage settings.</p>
+                                <a href="{{ url_for('auth.logout') }}" class="btn btn-tm-primary px-4">Sign in with an account</a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Reusable Accessible Confirmation Modal -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="confirmModalTitle">Confirm action</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body text-secondary" id="confirmModalBody">
+                    Are you sure you want to continue?
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <form id="confirmModalForm" method="POST" action="">
+                        <button type="submit" class="btn btn-danger fw-semibold px-3" id="confirmModalCta" style="min-height: 44px; border-radius: 8px;">Confirm</button>
                     </form>
                 </div>
             </div>
-            <div class="col-md-8">
-                <div class="card p-4">
-                    <h6 class="fw-bold mb-3">Registered Users</h6>
-                    <div class="table-responsive">
-                        <table class="table align-middle">
-                            <thead>
-                                <tr class="text-muted small">
-                                    <th>USER</th>
-                                    <th>ROLE</th>
-                                    <th class="text-end">ACTIONS</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for u in all_users %}
-                                <tr>
-                                    <td class="fw-bold">{{ u.username }}</td>
-                                    <td><span class="badge bg-light text-dark border">Level {{ u.role_level }}</span>
-                                    </td>
-                                    <td class="text-end">
-                                        <div class="d-inline-flex">
-                                            {% if session['role_level']|int == 3 %}
-                                            <div class="dropdown">
-                                                <button
-                                                    class="btn btn-sm btn-link text-primary text-decoration-none me-2 p-0"
-                                                    data-bs-toggle="dropdown">Update Password</button>
-                                                <div class="dropdown-menu p-3 shadow-lg border-0"
-                                                    style="min-width: 200px;">
-                                                    <form action="{{ url_for('admin.reset_password', user_id=u.id) }}"
-                                                        method="POST">
-                                                        <input type="password" name="new_password"
-                                                            class="form-control form-control-sm mb-2"
-                                                            placeholder="New Password" required>
-                                                        <button type="submit"
-                                                            class="btn btn-primary btn-sm w-100">Confirm</button>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% if session['role_level']|int > u.role_level %}
-                                            <form action="{{ url_for('admin.delete_user', user_id=u.id) }}"
-                                                method="POST">
-                                                <button class="btn btn-sm btn-link text-danger text-decoration-none p-0"
-                                                    onclick="return confirm('Delete user?')">Remove</button>
-                                            </form>
-                                            {% endif %}
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+        </div>
+    </div>
+
+    {% if role_level == 3 %}
+    <!-- Reset Password Modal (Superadmin) -->
+    <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="resetPasswordForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="resetPasswordTitle">Reset password</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3">Set a new password for <strong id="resetPasswordUser"></strong>.</p>
+                    <label for="modalNewPassword" class="form-label">New password</label>
+                    <div class="tm-password-wrap">
+                        <input type="password" id="modalNewPassword" name="new_password" class="form-control"
+                            placeholder="Enter new password" autocomplete="new-password" required>
+                        <button type="button" class="tm-password-toggle" data-toggle-target="modalNewPassword"
+                            aria-label="Show password" aria-pressed="false" aria-controls="modalNewPassword">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
                     </div>
                 </div>
-            </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-tm-primary px-3">Update Password</button>
+                </div>
+            </form>
         </div>
     </div>
     {% endif %}
 
-    <div class="tab-pane fade" id="account" role="tabpanel">
-        <div class="col-md-6 mx-auto">
-            <div class="card p-4">
-                <h5 class="fw-bold mb-4">Account Settings</h5>
-                <p class="text-muted small">Logged in as <strong>{{ session['username'] }}</strong></p>
-                <hr>
-                {% if session.get('role_level', 0)|int >= 1 %}
-                <h6 class="fw-bold mb-3">Change My Password</h6>
-                <form action="{{ url_for('auth.change_password') }}" method="POST">
-                    <input type="password" name="new_password" class="form-control mb-2" placeholder="New Password"
-                        required>
-                    <input type="password" name="confirm_password" class="form-control mb-3"
-                        placeholder="Confirm New Password" required>
-                    <button type="submit" class="btn btn-dark w-100 fw-bold">Update My Password</button>
-                </form>
-                {% else %}
-                <div class="text-center py-4 text-muted">
-                    <i class="bi bi-shield-lock fs-1"></i>
-                    <p class="mt-2">Guests cannot change passwords.</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // Find the sidebar element
-            const sidebarElement = document.getElementById('sidebarMenu');
-            const bsOffcanvas = new bootstrap.Offcanvas(sidebarElement);
-
-            // # Find all our navigation buttons
-            const navLinks = document.querySelectorAll('.nav-link-close');
-
-            navLinks.forEach(link => {
-                link.addEventListener('click', function () {
-                    // # This ensures the sidebar closes after the tab starts switching
-                    setTimeout(() => {
-                        bsOffcanvas.hide();
-                    }, 150);
+        (() => {
+            // Mobile menu tab switching
+            const mobileMenu = document.getElementById("mobileMenu");
+            document.querySelectorAll(".mobile-tab-btn").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const targetTab = document.getElementById(btn.dataset.targetTab);
+                    if (targetTab) {
+                        bootstrap.Tab.getOrCreateInstance(targetTab).show();
+                    }
+                    if (mobileMenu) {
+                        bootstrap.Offcanvas.getOrCreateInstance(mobileMenu).hide();
+                    }
                 });
             });
-        });
+
+            // Reusable password visibility toggles
+            document.querySelectorAll("[data-toggle-target]").forEach((toggle) => {
+                toggle.addEventListener("click", () => {
+                    const input = document.getElementById(toggle.dataset.toggleTarget);
+                    if (!input) return;
+                    const show = input.type === "password";
+                    input.type = show ? "text" : "password";
+                    toggle.setAttribute("aria-pressed", String(show));
+                    toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                    const icon = toggle.querySelector("i");
+                    if (icon) {
+                        icon.classList.toggle("bi-eye", !show);
+                        icon.classList.toggle("bi-eye-slash", show);
+                    }
+                });
+            });
+
+            // Live confirmation modal binding
+            const confirmModal = document.getElementById("confirmModal");
+            if (confirmModal) {
+                confirmModal.addEventListener("show.bs.modal", (event) => {
+                    const trigger = event.relatedTarget;
+                    if (!trigger) return;
+                    document.getElementById("confirmModalTitle").textContent = trigger.dataset.confirmTitle || "Confirm action";
+                    document.getElementById("confirmModalBody").textContent = trigger.dataset.confirmBody || "Are you sure?";
+                    document.getElementById("confirmModalCta").textContent = trigger.dataset.confirmCta || "Confirm";
+                    document.getElementById("confirmModalForm").action = trigger.dataset.confirmAction || "";
+                });
+            }
+
+            // Reset password modal binding (Superadmin)
+            const resetModal = document.getElementById("resetPasswordModal");
+            if (resetModal) {
+                resetModal.addEventListener("show.bs.modal", (event) => {
+                    const trigger = event.relatedTarget;
+                    if (!trigger) return;
+                    document.getElementById("resetPasswordUser").textContent = trigger.dataset.resetUser || "";
+                    document.getElementById("resetPasswordForm").action = trigger.dataset.resetAction || "";
+                    const pwInput = document.getElementById("modalNewPassword");
+                    if (pwInput) pwInput.value = "";
+                });
+            }
+
+            // Live password match hint (only after interaction)
+            const pwNew = document.getElementById("changeNewPassword");
+            const pwConfirm = document.getElementById("changeConfirmPassword");
+            const pwMsg = document.getElementById("passwordMatchMsg");
+            if (pwNew && pwConfirm && pwMsg) {
+                const checkMatch = () => {
+                    if (!pwConfirm.value) {
+                        pwMsg.classList.add("d-none");
+                        return;
+                    }
+                    const match = pwNew.value === pwConfirm.value;
+                    pwMsg.classList.remove("d-none", "text-success", "text-danger");
+                    pwMsg.classList.add(match ? "text-success" : "text-danger");
+                    pwMsg.textContent = match ? "Passwords match." : "Passwords do not match yet.";
+                };
+                pwConfirm.addEventListener("input", checkMatch);
+                pwNew.addEventListener("input", checkMatch);
+            }
+        })();
     </script>
     <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>

@@ -40,3 +40,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 ## 2026-12-26 — Preserve PostgreSQL password when normalizing URLs
 
 - Use `URL.render_as_string(hide_password=False)` instead of `str(url)` in `app/__init__.py`, because SQLAlchemy 2.0 masks passwords as `***` in `URL.__str__()`. Cover this with a regression test on `create_app()`.
+
+## 2026-12-26 — Automatic role sign-in & cohesive design system
+
+- Remove the mandatory role dropdown from `/login` and resolve `user.role_level` directly from the database (while retaining dedicated `role=0` Guest access and supporting optional legacy `role` POST values).
+- Remove hardcoded credential hints from `login.html` and always render categorized flash alerts (`error`, `success`, `info`) with proper ARIA live roles.
+- Replace inline browser `confirm()` dialogs and broken nested `<form>` tags in `index.html` with sibling forms and reusable Bootstrap confirmation / password-reset modals backed by a shared `app/static/css/app.css` token stylesheet.
