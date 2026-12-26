@@ -147,6 +147,25 @@ def view_group(group_id):
     ]
     message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
 
+    pending_count = len(tasks)
+    completed_count = Todo.query.filter(
+        Todo.group_id == group.id, Todo.status == "completed"
+    ).count()
+    creator_member_group_ids = [
+        m.group_id
+        for m in GroupMember.query.filter_by(user_id=group.created_by_id).all()
+        if m.group_id != group.id
+    ]
+    move_target_groups = (
+        Group.query.filter(
+            Group.id != group.id,
+            (Group.created_by_id == group.created_by_id)
+            | (Group.id.in_(creator_member_group_ids)),
+        )
+        .order_by(Group.name.asc(), Group.id.asc())
+        .all()
+    )
+
     return render_template(
         "group.html",
         group=group,
@@ -159,6 +178,9 @@ def view_group(group_id):
         message_flares=message_flares,
         flare_colors=FLARE_COLORS,
         max_flares_per_task=MAX_FLARES_PER_TASK,
+        pending_count=pending_count,
+        completed_count=completed_count,
+        move_target_groups=move_target_groups,
     )
 
 
@@ -251,3 +273,92 @@ def remove_member(group_id, member_user_id):
     db.session.commit()
     flash(f"Removed {removed_name} from '{group.name}'.", "info")
     return redirect(url_for("groups.view_group", group_id=group.id))
+
+
+@groups_bp.route("/groups/<int:group_id>/delete", methods=["POST"])
+@requires_level(2)
+def delete_group(group_id):
+    user_id = session.get("user_id")
+    role_level = int(session.get("role_level", 0))
+    group = db.get_or_404(Group, group_id)
+
+    if not can_manage_group(group, user_id, role_level):
+        flash("Unauthorized: only the group creator (L2) or a Superadmin can delete this group.", "error")
+        return redirect(url_for("groups.view_group", group_id=group.id))
+
+    confirm_name = (request.form.get("confirm_group_name") or "").replace("\x00", "").strip()
+    if confirm_name != group.name:
+        flash(f"Deletion cancelled: please type the exact group name '{group.name}' to confirm.", "error")
+        return redirect(url_for("groups.view_group", group_id=group.id))
+
+    pending_action = (request.form.get("pending_action") or "").strip().lower()
+    completed_action = (request.form.get("completed_action") or "").strip().lower()
+    if pending_action not in ("public", "delete", "move"):
+        flash("Please choose what to do with pending tasks.", "error")
+        return redirect(url_for("groups.view_group", group_id=group.id))
+    if completed_action not in ("public_history", "delete"):
+        flash("Please choose what to do with completed tasks.", "error")
+        return redirect(url_for("groups.view_group", group_id=group.id))
+
+    target_group = None
+    if pending_action == "move":
+        raw_target = (request.form.get("target_group_id") or "").strip()
+        try:
+            target_id = int(raw_target)
+        except (TypeError, ValueError):
+            flash("Please select a valid destination group for pending tasks.", "error")
+            return redirect(url_for("groups.view_group", group_id=group.id))
+        if target_id == group.id:
+            flash("Cannot move tasks into the group being deleted.", "error")
+            return redirect(url_for("groups.view_group", group_id=group.id))
+        target_group = db.session.get(Group, target_id)
+        if not target_group:
+            flash("Destination group not found.", "error")
+            return redirect(url_for("groups.view_group", group_id=group.id))
+        creator_is_in_target = (
+            target_group.created_by_id == group.created_by_id
+            or GroupMember.query.filter_by(
+                group_id=target_group.id, user_id=group.created_by_id
+            ).first()
+            is not None
+        )
+        if not creator_is_in_target:
+            flash("You can only move pending tasks to groups where the group creator is a member.", "error")
+            return redirect(url_for("groups.view_group", group_id=group.id))
+
+    group_name = group.name
+    try:
+        pending_tasks = Todo.query.filter(
+            Todo.group_id == group.id, Todo.status != "completed"
+        ).all()
+        for task in pending_tasks:
+            if pending_action == "public":
+                task.group_id = None
+                task.is_public = True
+            elif pending_action == "move":
+                task.group_id = target_group.id
+                # Reset public-share flag off when moving tasks to another group
+                task.is_public = False
+            else:
+                db.session.delete(task)
+
+        completed_tasks = Todo.query.filter(
+            Todo.group_id == group.id, Todo.status == "completed"
+        ).all()
+        for task in completed_tasks:
+            if completed_action == "public_history":
+                task.group_id = None
+                task.is_public = True
+            else:
+                db.session.delete(task)
+
+        db.session.flush()
+        db.session.delete(group)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash("Could not delete group due to a database error. No changes were saved.", "error")
+        return redirect(url_for("groups.view_group", group_id=group.id))
+
+    flash(f"Group '{group_name}' has been permanently deleted.", "info")
+    return redirect(url_for("tasks.index"))

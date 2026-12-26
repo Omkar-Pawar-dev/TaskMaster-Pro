@@ -88,3 +88,8 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 - Keep `completed` tasks on `Todo` with `status` (`active | pending_approval | completed`), requester/approver IDs, timestamps, and optional `review_note` so completed history retains full metadata (flares, deadline, group, author) without duplicating tables.
 - Require L2+ confirmation for public tasks and strictly **group creator L2** (or L3) confirmation for group tasks. Archive completed tasks in the **History** tab keeping **Public** (`group_id IS NULL`) and **Groups** (`group_id IN visible_group_ids`, even when shared publicly) strictly separated.
+
+## 2026-12-27 — High-friction atomic group deletion
+
+- Require both client-side (button unlock in `ui.js`) and server-side exact match of `group.name` before deleting a group, paired with explicit routing choices for pending tasks (`public`, `delete`, or `move` to a group where the creator belongs with `is_public` reset to `False`) and completed tasks (`public_history` or `delete`).
+- Perform all reassignments, deletions, and group removal inside one atomic SQLAlchemy transaction with rollback on failure.

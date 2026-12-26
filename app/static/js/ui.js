@@ -190,4 +190,30 @@
         checkboxes.forEach((cb) => cb.addEventListener("change", sync));
         sync();
     });
+
+    // High-friction exact group name gate for safe group deletion (CSP-safe)
+    document.querySelectorAll("[data-delete-group-form]").forEach((form) => {
+        const expected = form.dataset.expectedName || "";
+        const confirmInput = form.querySelector("[data-confirm-group-input]");
+        const submitBtn = form.querySelector("[data-delete-group-submit]");
+        const pendingRadios = Array.from(form.querySelectorAll("[data-pending-action]"));
+        const targetSelect = form.querySelector("[data-target-group-select]");
+
+        const syncSubmit = () => {
+            if (submitBtn && confirmInput) {
+                submitBtn.disabled = confirmInput.value.trim() !== expected;
+            }
+        };
+
+        const syncMoveSelect = () => {
+            if (!targetSelect) return;
+            const moveRadio = pendingRadios.find((r) => r.value === "move");
+            targetSelect.disabled = !(moveRadio && moveRadio.checked);
+        };
+
+        if (confirmInput) confirmInput.addEventListener("input", syncSubmit);
+        pendingRadios.forEach((r) => r.addEventListener("change", syncMoveSelect));
+        syncSubmit();
+        syncMoveSelect();
+    });
 })();
