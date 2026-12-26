@@ -30,7 +30,8 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Validates non-empty username/password, password confirmation match (plus live client match feedback), and unique username (HTTP `409` on duplicate).
   - Signs the new user in immediately and redirects to `/`.
 - **Guest access (`POST /login`, hidden `role=0`):** Separate secondary button **Continue as Guest (Read-only)** sets `role_level = 0`, `username = "Guest"`, and redirects to `/`.
-- **Collapsible help:** `<details>` disclosure ("How access levels work") summarizes L0–L3 permissions and password-reset guidance without cluttering the primary form.
+- **Theme control:** CSP-safe Light / Dark toggle (`data-theme-toggle`) in the auth panel header, persisted in `localStorage` (`tm-theme`) with `prefers-color-scheme` fallback.
+- **Collapsible help:** `<details>` disclosure ("How access levels work") summarizes L0–L3 permissions, security protections, and password-reset guidance without cluttering the primary form.
 
 ### 2. Sign Out (`/logout`)
 - **GET `/logout`:** Clears session, flashes `"You have been signed out."`, and redirects to `/login`.
@@ -39,7 +40,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Template:** `app/templates/index.html` (+ shared `app/static/css/app.css`)
 - **Auth guard:** Redirects to `/login` when `role_level` is not in session.
 - **Auto-cleanup:** Deletes tasks older than 48 hours before rendering (newest first), and computes live expiry pills (`Xh left` / `Xm left`, highlighted warning when `< 6h` left).
-- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**) and slide-over offcanvas menu on mobile.
+- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
 - **Summary metrics row:** Displays active task count, 48-hour auto-expiry policy, and current access level.
 - **Tasks tab:**
   - Quick-add task composer at top (L1+).
@@ -53,6 +54,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Identity summary card with initials avatar and role badge.
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
   - Read-only notice + **Sign in with an account** link for Guests (L0).
+  - **Security & Workspace Features** card summarizing L1 signup/owner CRUD, auto role resolution, 48h auto-expiry, theme toggle, CSRF/CSP/HTTPS hardening, and sleep-aware preflight.
 
 ### 4. Health Check & Sleep-Aware Form Submission
 - **GET `/healthz`:** Executes `SELECT 1` against PostgreSQL. Returns `{"status": "ok", "build_id": "..."}` (`200`) or `{"status": "unhealthy"}` (`503`).

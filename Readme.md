@@ -4,9 +4,12 @@
 
 **A role-aware task management workspace built with Flask**
 
+[![Live Site](https://img.shields.io/badge/Live-taskmaster--pro--nkbe.onrender.com-4f46e5?logo=render&logoColor=white)](https://taskmaster-pro-nkbe.onrender.com/)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
+
+**[Open Live App →](https://taskmaster-pro-nkbe.onrender.com/)**
 
 </div>
 
@@ -14,31 +17,36 @@
 
 ## Overview
 
-TaskMaster Pro is a shared task board with authentication and role-based permissions. It supports read-only guest access, standard users, managers, and superadmins. Tasks older than 48 hours are automatically removed when the dashboard is opened.
+TaskMaster Pro is a shared task board with authentication, self-service account creation, and role-based permissions. It supports read-only guest access, standard users, managers, and superadmins. Tasks older than 48 hours are automatically removed when the dashboard is opened, with live countdown pills showing time remaining.
 
 ## Features
 
-- Shared dashboard for creating and reviewing tasks
-- Four access levels: Guest, Standard User, Manager, and Superadmin
-- Account administration, password resets, and role enforcement
-- PostgreSQL-backed persistence
-- HTTPS-only session cookies and password hashing
-- Database-aware `/healthz` endpoint used by deployment health checks
+- **Shared task board** with quick-add composer, inline editing, live 48-hour expiry countdown pills, and friendly empty states
+- **Self-service Level 1 signup** directly on the sign-in page (`POST /register`) with duplicate-username checks and live password-match feedback
+- **Owner-scoped task CRUD** for Level 1 users (edit/delete your own tasks; view others' tasks read-only)
+- **Automatic role resolution** on sign-in (no role dropdown required), dedicated read-only Guest entry, and password visibility toggles
+- **Light / Dark theme control** on both sign-in and dashboard screens (persisted in `localStorage`, respects system preference)
+- **Account & user administration** with role-based permissions, reusable confirmation modals, and Superadmin password-reset modals
+- **Hardened security**: zero-dependency synchronizer CSRF protection, strict Content-Security-Policy (no inline scripts), HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, production `HSTS`), timing-safe login verification, null-byte stripping, length caps, ORM-parameterized SQLi protection, and 12-hour HTTPS-only sessions
+- **Free-tier cold-start resilience**: client-side preflight waits on `/healthz` before sending POST forms so data is never lost while Render wakes from idle
+- **PostgreSQL-backed persistence** with automatic driver normalization (`postgresql+psycopg2`) and SQLAlchemy 2.0 password-preserving URI handling
 
 ## Roles
 
 | Role | Level | Capabilities |
 | --- | :---: | --- |
-| Guest | `0` | View the shared dashboard |
-| Standard User | `1` | View and create tasks; change the account password |
-| Manager | `2` | Standard access plus edit/delete tasks and create Level 1 users |
-| Superadmin | `3` | Full access, including user creation and password resets |
+| Guest | `0` | View the shared dashboard (read-only) |
+| Standard User | `1` | Self-signup on `/login`; create tasks, edit/delete **own** tasks, view others' tasks, change own password |
+| Manager | `2` | Standard access plus edit/delete any task and create/remove Level 1 users |
+| Superadmin | `3` | Full access, including creating Level 2 managers, removing lower-level users, and resetting passwords |
 
 Managers cannot delete users at or above their role level.
 
 ## Production deployment
 
-The production branch is `master`. It contains only the Flask runtime, production dependencies, this deployment guide, and the Render service definition. Render is configured not to deploy directly from a Git push; the CI/CD workflow tests `dev`, promotes an allowlisted production snapshot to `master`, triggers Render, and verifies the live app and database.
+**Live URL:** [https://taskmaster-pro-nkbe.onrender.com/](https://taskmaster-pro-nkbe.onrender.com/)
+
+The production branch is `master`. It contains only the Flask runtime, production dependencies, this deployment guide, and the Render service definition. Render is configured not to deploy directly from a Git push; the CI/CD workflow tests `dev`, promotes a clean production snapshot to `master`, triggers Render, and verifies the live app and database.
 
 ### Required production configuration
 
@@ -56,14 +64,14 @@ The application refuses to start without PostgreSQL, a session secret, and initi
 ### Connect Render to CI/CD
 
 1. Create the `dev` source branch from the current repository state and make it the GitHub default branch.
-2. Push `dev`. CI runs the production-runtime tests and creates or updates `master` with only deployable files.
-3. Create a PostgreSQL database on a free-tier provider and copy its TLS-enabled connection string.
+2. Push `dev`. CI runs the production-runtime tests and creates or updates `master` with only deployable files (via exclusion-based incremental sync).
+3. Create a PostgreSQL database on a free-tier provider and copy its TLS-enabled pooled connection string.
 4. In Render, create a Blueprint from this repository's `master` branch. Supply the database URL and initial superadmin credentials when prompted.
 5. Add the Render deploy hook as the GitHub Actions secret `RENDER_DEPLOY_HOOK_URL`.
-6. Add the service's public base URL as the GitHub Actions variable `RENDER_SERVICE_URL` (no trailing slash).
+6. Add the service's public base URL as the GitHub Actions variable `RENDER_SERVICE_URL` (`https://taskmaster-pro-nkbe.onrender.com`, no trailing slash).
 7. Run the `Production CI/CD` workflow manually on `dev` to deploy the current `master` build. Subsequent successful pushes to `dev` promote, deploy, and check `/healthz`.
 
-This design uses free tiers and should have no service charge while within each provider's current free-tier limits. It cannot guarantee lifetime-free hosting: providers can change plans or limits, and free services can sleep, pause, or be removed. Render may take time to serve the first page after idle. Once a page is open, form submissions wait for the database-backed health check; the page displays a wake-up notice and retries only the safe health request before sending a form once. Deployment checks fail immediately if Render serves an old build; transient startup errors are retried for at most three minutes. Review current quotas, retention, and terms before provisioning. Keep the existing `main` branch until the `master` deployment is verified and any branch protections or collaborators have been migrated.
+This design uses free tiers and should have no service charge while within each provider's current free-tier limits. It cannot guarantee lifetime-free hosting: providers can change plans or limits, and free services can sleep, pause, or be removed. Render may take time to serve the first page after idle. Once a page is open, form submissions wait for the database-backed health check; the page displays a wake-up notice and retries only the safe health request before sending a form once. Deployment verification retries while Render rolls over from the previous build or recovers from transient startup errors (up to five minutes); missing endpoints (HTTP 404) or invalid JSON fail immediately.
 
 ## Runtime
 
@@ -73,7 +81,7 @@ Render starts the app with Gunicorn:
 gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 120 run:app
 ```
 
-The health endpoint performs a database query and reports the promoted build ID. CI waits for that exact build and returns failure if PostgreSQL is unavailable or the new build does not become healthy. Do not expose database connection strings, bootstrap credentials, or session secrets in logs or repository files.
+The `/healthz` endpoint performs a database query (`SELECT 1`) and reports the promoted `BUILD_ID`. CI waits for that exact build and fails if PostgreSQL is unavailable or the new build does not become healthy. Do not expose database connection strings, bootstrap credentials, or session secrets in logs or repository files.
 
 ## Project structure
 
@@ -81,13 +89,16 @@ The health endpoint performs a database query and reports the promoted build ID.
 TaskMaster-Pro/
 ├── app/
 │   ├── routes/          # Authentication, task, and admin routes
-│   ├── templates/       # Production HTML templates
-│   ├── __init__.py      # Production app factory and health check
+│   ├── static/
+│   │   ├── css/         # Design tokens & light/dark theme (app.css)
+│   │   └── js/          # Theme/modals/toggles (ui.js) & sleep-aware preflight
+│   ├── templates/       # Production HTML templates (login.html, index.html)
+│   ├── __init__.py      # App factory, CSRF, CSP, security headers & /healthz
 │   ├── decorators.py    # Role-level route protection
-│   └── models.py        # User and task models
-├── render.yaml          # Free production web service
+│   └── models.py        # User and Todo SQLAlchemy models
+├── render.yaml          # Free production web service blueprint
 ├── BUILD_ID             # Generated for each promoted production build
-├── requirements.txt    # Pinned runtime dependencies
+├── requirements.txt     # Pinned runtime dependencies
 ├── run.py               # Gunicorn application entry point
 └── seed.py              # Initial superadmin bootstrap
 ```
