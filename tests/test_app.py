@@ -612,6 +612,95 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertIn("due_at", cols)
         self.assertIn("group_id", cols)
         self.assertIn("is_public", cols)
+        self.assertIn("status", cols)
+        self.assertIn("completion_requested_by_id", cols)
+        self.assertIn("completed_by_id", cols)
+        self.assertIn("completed_at", cols)
+        self.assertIn("review_note", cols)
+
+    def test_completion_workflow_and_separated_history(self):
+        with self.app.app_context():
+            l1 = User(username="worker", role_level=1)
+            l1.set_password("pw")
+            owner_l2 = User(username="owner2", role_level=2)
+            owner_l2.set_password("pw")
+            other_l2 = User(username="other2", role_level=2)
+            other_l2.set_password("pw")
+            db.session.add_all([l1, owner_l2, other_l2])
+            db.session.commit()
+
+            g = Group(name="Ops", about="Ops team", created_by_id=owner_l2.id)
+            db.session.add(g)
+            db.session.flush()
+            db.session.add_all([
+                GroupMember(group_id=g.id, user_id=owner_l2.id, added_by_id=owner_l2.id),
+                GroupMember(group_id=g.id, user_id=other_l2.id, added_by_id=owner_l2.id),
+                GroupMember(group_id=g.id, user_id=l1.id, added_by_id=owner_l2.id),
+            ])
+            pub_task = Todo(task="Public deliverable", user_id=l1.id, group_id=None, is_public=True)
+            grp_task = Todo(task="Group shared deliverable", user_id=l1.id, group_id=g.id, is_public=True)
+            db.session.add_all([pub_task, grp_task])
+            db.session.commit()
+            l1_id, owner_id, other_id = l1.id, owner_l2.id, other_l2.id
+            pub_id, grp_id, gid = pub_task.id, grp_task.id, g.id
+
+        # L1 marks both tasks complete -> enters pending_approval
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "worker"
+        self.client.post(f"/tasks/{pub_id}/complete-request")
+        self.client.post(f"/tasks/{grp_id}/complete-request", data={"return_to": "group"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, pub_id).status, "pending_approval")
+            self.assertEqual(db.session.get(Todo, grp_id).status, "pending_approval")
+
+        # L1 cannot self-approve
+        self.client.post(f"/tasks/{pub_id}/complete-approve")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, pub_id).status, "pending_approval")
+
+        # Non-creator L2 (other2) can reject public task with a note,
+        # but CANNOT approve the group task created by owner2.
+        with self.client.session_transaction() as session:
+            session["user_id"] = other_id
+            session["role_level"] = 2
+            session["username"] = "other2"
+        self.client.post(f"/tasks/{pub_id}/complete-reject", data={"review_note": "Add tests first"})
+        self.client.post(f"/tasks/{grp_id}/complete-approve", data={"return_to": "group"})
+        with self.app.app_context():
+            t_pub = db.session.get(Todo, pub_id)
+            self.assertEqual(t_pub.status, "active")
+            self.assertEqual(t_pub.review_note, "Add tests first")
+            self.assertEqual(db.session.get(Todo, grp_id).status, "pending_approval")
+
+        # L1 re-requests public task; owner2 approves both
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "worker"
+        self.client.post(f"/tasks/{pub_id}/complete-request")
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = owner_id
+            session["role_level"] = 2
+            session["username"] = "owner2"
+        self.client.post(f"/tasks/{pub_id}/complete-approve", data={"review_note": "Shipped"})
+        self.client.post(f"/tasks/{grp_id}/complete-approve", data={"return_to": "group"})
+
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, pub_id).status, "completed")
+            self.assertEqual(db.session.get(Todo, grp_id).status, "completed")
+
+        # Dashboard separates Public History vs Group History (shared group task stays in Group History only)
+        dash_html = self.client.get("/").get_data(as_text=True)
+        pub_hist_section = dash_html.split('id="history-public"')[1].split('id="history-group"')[0]
+        grp_hist_section = dash_html.split('id="history-group"')[1].split('id="admin"')[0]
+        self.assertIn("Public deliverable", pub_hist_section)
+        self.assertNotIn("Group shared deliverable", pub_hist_section)
+        self.assertIn("Group shared deliverable", grp_hist_section)
+        self.assertIn("Shared publicly", grp_hist_section)
+        self.assertEqual(self.client.get(f"/groups/{gid}").status_code, 200)
 
 
 class SecurityTests(unittest.TestCase):

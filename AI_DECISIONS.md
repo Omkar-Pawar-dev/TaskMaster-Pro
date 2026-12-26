@@ -83,3 +83,8 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 - Gate all group routes with `@requires_level(1)` and hide the **Groups** tab completely from Guests (L0); enforce `can_view_group()` and `can_manage_group()` server-side so L1 only sees joined groups and L2 can only edit/manage groups they created (L3 can manage all).
 - Store `Todo.group_id` (nullable) and `Todo.is_public` (default `True`) so group tasks remain private unless the publisher opts into **"Also show on Public Board"**. Keep safe group deletion for Phase 5.
+
+## 2026-12-26 — Two-step task completion & separated History stash
+
+- Keep `completed` tasks on `Todo` with `status` (`active | pending_approval | completed`), requester/approver IDs, timestamps, and optional `review_note` so completed history retains full metadata (flares, deadline, group, author) without duplicating tables.
+- Require L2+ confirmation for public tasks and strictly **group creator L2** (or L3) confirmation for group tasks. Archive completed tasks in the **History** tab keeping **Public** (`group_id IS NULL`) and **Groups** (`group_id IN visible_group_ids`, even when shared publicly) strictly separated.

@@ -69,6 +69,12 @@ def ensure_schema(engine=None):
             ("due_at", datetime_sql),
             ("group_id", "INTEGER"),
             ("is_public", f"{bool_type} NOT NULL DEFAULT {bool_default}"),
+            ("status", "VARCHAR(20) NOT NULL DEFAULT 'active'"),
+            ("completion_requested_by_id", "INTEGER"),
+            ("completion_requested_at", datetime_sql),
+            ("completed_by_id", "INTEGER"),
+            ("completed_at", datetime_sql),
+            ("review_note", "VARCHAR(300)"),
         ]
         for col_name, col_type in todo_additions:
             if col_name not in todo_columns:
@@ -81,6 +87,9 @@ def ensure_schema(engine=None):
         if "ix_todo_group_id" not in todo_indexes:
             with target_engine.begin() as conn:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_group_id ON todo (group_id)"))
+        if "ix_todo_status" not in todo_indexes:
+            with target_engine.begin() as conn:
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_status ON todo (status)"))
 
     if "user" in tables:
         user_columns = {col["name"] for col in inspector.get_columns("user")}
