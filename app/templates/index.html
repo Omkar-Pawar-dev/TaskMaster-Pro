@@ -184,8 +184,9 @@
                     <div role="list" aria-label="Active tasks">
                         {% for item in task_items %}
                         {% set task = item.task %}
+                        {% set can_manage_task = role_level >= 2 or (role_level == 1 and task.user_id == session.get('user_id')) %}
                         <div class="tm-task-row" role="listitem">
-                            {% if role_level >= 2 %}
+                            {% if can_manage_task %}
                             <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST"
                                 class="tm-task-edit-form" aria-label="Edit task {{ task.id }}">
                                 <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">

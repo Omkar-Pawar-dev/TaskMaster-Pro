@@ -54,6 +54,38 @@ def login():
     return render_template('login.html', last_username=username), 401
 
 
+@auth_bp.route('/register', methods=['POST'])
+def register():
+    username = (request.form.get('username') or '').strip()
+    password = request.form.get('password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not username or not password.strip():
+        flash("Username and password are required to create an account.", "error")
+        return render_template('login.html', auth_mode='register', register_username=username), 400
+
+    if password != confirm_password:
+        flash("Passwords do not match. Please try again.", "error")
+        return render_template('login.html', auth_mode='register', register_username=username), 400
+
+    if User.query.filter_by(username=username).first():
+        flash(f"Username '{username}' is already taken. Please choose another.", "error")
+        return render_template('login.html', auth_mode='register', register_username=username), 409
+
+    # Self-service accounts are strictly Level 1 (Standard User).
+    new_user = User(username=username, role_level=1)
+    new_user.set_password(password)
+    db.session.add(new_user)
+    db.session.commit()
+
+    session.clear()
+    session['user_id'] = new_user.id
+    session['role_level'] = 1
+    session['username'] = new_user.username
+    flash(f"Welcome, {new_user.username}! Your Level 1 account is ready.", "success")
+    return redirect(url_for('tasks.index'))
+
+
 @auth_bp.route('/logout')
 def logout():
     session.clear()
