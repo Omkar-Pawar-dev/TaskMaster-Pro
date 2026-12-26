@@ -109,6 +109,10 @@
                 trigger.dataset.confirmCta || "Confirm";
             document.getElementById("confirmModalForm").action =
                 trigger.dataset.confirmAction || "";
+            const returnToInput = document.getElementById("confirmModalReturnTo");
+            if (returnToInput) {
+                returnToInput.value = trigger.dataset.confirmReturnTo || "";
+            }
         });
     }
 
@@ -216,4 +220,67 @@
         syncSubmit();
         syncMoveSelect();
     });
+
+    // Edit Task Modal binding (CSP-safe)
+    const editTaskModal = document.getElementById("editTaskModal");
+    if (editTaskModal) {
+        editTaskModal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            const form = document.getElementById("editTaskForm");
+            if (form) form.action = trigger.dataset.editAction || "";
+
+            const textEl = document.getElementById("editTaskText");
+            if (textEl) textEl.value = trigger.dataset.taskText || "";
+
+            const returnToEl = document.getElementById("editTaskReturnTo");
+            if (returnToEl) returnToEl.value = trigger.dataset.returnTo || "";
+
+            const exactEl = document.getElementById("editDeadlineExact");
+            if (exactEl) exactEl.value = trigger.dataset.dueValue || "";
+
+            const modeEl = editTaskModal.querySelector("[data-deadline-mode]");
+            if (modeEl) {
+                modeEl.value = "keep";
+                modeEl.dispatchEvent(new Event("change"));
+            }
+
+            const attached = (trigger.dataset.flareIds || "")
+                .split(",")
+                .filter(Boolean);
+            editTaskModal.querySelectorAll("[data-edit-flare-cb]").forEach((cb) => {
+                cb.checked = attached.includes(cb.value);
+            });
+            const firstCb = editTaskModal.querySelector("[data-edit-flare-cb]");
+            if (firstCb) firstCb.dispatchEvent(new Event("change"));
+
+            const isGroup = trigger.dataset.isGroup === "1";
+            const publicWrap = document.getElementById("editTaskPublicWrap");
+            const publicPresent = document.getElementById("editTaskIsPublicPresent");
+            const publicToggle = document.getElementById("editTaskIsPublic");
+            if (publicWrap) publicWrap.classList.toggle("d-none", !isGroup);
+            if (publicPresent) publicPresent.value = isGroup ? "1" : "0";
+            if (publicToggle) publicToggle.checked = trigger.dataset.isPublic === "1";
+        });
+    }
+
+    // Review Task Completion Modal binding (CSP-safe)
+    const reviewTaskModal = document.getElementById("reviewTaskModal");
+    if (reviewTaskModal) {
+        reviewTaskModal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            const form = document.getElementById("reviewTaskForm");
+            const rejectBtn = document.getElementById("reviewRejectBtn");
+            const preview = document.getElementById("reviewTaskPreview");
+            const returnToEl = document.getElementById("reviewTaskReturnTo");
+            const noteInput = document.getElementById("reviewNoteInput");
+
+            if (form) form.action = trigger.dataset.approveAction || "";
+            if (rejectBtn) rejectBtn.setAttribute("formaction", trigger.dataset.rejectAction || "");
+            if (preview) preview.textContent = trigger.dataset.taskText || "";
+            if (returnToEl) returnToEl.value = trigger.dataset.returnTo || "";
+            if (noteInput) noteInput.value = "";
+        });
+    }
 })();

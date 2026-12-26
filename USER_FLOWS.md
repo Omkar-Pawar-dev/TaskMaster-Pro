@@ -17,6 +17,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
 
 ### 1. Sign In & Create Account (`/login`, `/register`)
 - **Template:** `app/templates/login.html` (+ shared `app/static/css/app.css`)
+- **Hero value summary:** Explains TaskMaster Pro clearly without stale 48-hour auto-expiry copy — smart deadlines (zero silent deletions), private groups with selective sharing, manager-verified completion & History, and message/role flares.
 - **GET `/login`:** Redirects authenticated sessions directly to `/`. Otherwise renders a split sign-in screen with **Sign In** and **Create Account** tabs.
 - **Flash banners:** Renders categorized `error`, `success`, and `info` alerts with `role="alert"` / `role="status"` right above the form.
 - **Standard sign-in form (`POST /login`):**
@@ -40,33 +41,17 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Template:** `app/templates/index.html` (+ shared `app/static/css/app.css`)
 - **Auth guard:** Redirects to `/login` when `role_level` is not in session.
 - **Task ordering & deadlines:** Tasks never auto-delete. Default view is **Published** (newest first); a **Nearing Deadline** toggle (`?sort=deadline`) lists overdue and soonest-due tasks first (tasks without a deadline last). Each task displays an urgency pill: grey (no deadline / >72h left), yellow (24–72h left), orange (1–24h left), red (≤1h left or ≤24h overdue), or deep brown/black (>24h overdue).
-- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Groups** for L1+, **History**, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
-- **Summary metrics row:** Displays active task count, **Overdue** count, and current access level.
-- **Tasks tab:**
-  - Shows active/pending-approval public tasks plus group tasks whose publisher enabled **"Also show on Public Board"** (labeled with a group badge for L1+ or `"Shared from group"` for Guests without exposing group URLs).
-  - Quick-add task composer at top (L1+) with optional **Deadline** selector (No deadline / Countdown preset `1h`–`7d` or custom hours / Exact UTC date & time) and optional **Message Flare** picker (max 3 per task).
-  - Clean row layout with author initials avatar, username, **approved** User Flare badge (if any), UTC timestamp, deadline urgency pill, attached Message Flare pills, and completion status (`Awaiting approval` / `Returned: <note>`).
-  - Completion workflow controls: any L1+ can click **Mark Complete** → enters `pending_approval`; **L2+** (public tasks) or **group creator L2 / L3** (group tasks) can **Approve** (archives to History) or **Reject** with an optional note (returns to `active`).
-  - Inline edit form (with `Keep deadline` default so text edits preserve `due_at`, plus clear/preset/exact options and collapsible **Flares** picker) + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
-  - Friendly empty state when no tasks exist.
+- **Navigation:** Sticky compact top bar with inline segmented tabs on desktop (**Tasks** with count, **Groups** with count for L1+, **History**, **Users** with pending flare badge for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
+- **Tasks tab (primary focus: view, add, count):**
+  - Compact metric chips (`active`, `overdue`, `awaiting review`) paired with **Published | Nearing Due** sort toggle.
+  - Single-line WhatsApp-style composer with **More options** button (`#newTaskOptions`) stowing optional **Deadline** and **Flares** (max 3/task) out of sight until needed.
+  - Clean, scannable task rows: primary text + right-aligned urgency pill, quiet metadata line (author, approved flare, timestamp, group link/badge, up to 3 flares, status pill), single quick **✓** button to mark complete, **Review** button for authorized reviewers (opens `#reviewTaskModal`), and a **`⋮`** menu opening `#editTaskModal` (text, deadline, flares, public-share toggle) or `#confirmModal` (delete).
+- **Groups tab (L1+, hidden from Guests):** Full-width clean group list + **New Group** modal button (L2+).
+- **Group workspace (`/groups/<id>`):** Full-width task board with a clickable WhatsApp-style header (**Group Info** button) opening a slide-over drawer containing the About section, Members list + Add/Remove, collapsible **Edit group name & about**, and **Delete Group…** modal trigger.
 - **History tab (Public | Groups segmented filter):**
   - **Public** stash shows completed tasks with `group_id IS NULL`.
   - **Groups** stash (L1+, hidden from Guests) shows completed tasks from visible groups — including tasks that had `"Also show on Public Board"` enabled (marked `"Shared publicly"` so Public and Group stashes remain cleanly separated).
-  - Displays full task details: description, author + approved flare, flares, deadline, completion requester, approver, timestamp, and optional reviewer note.
-- **Groups tab (L1+, completely hidden from Guests):**
-  - **Create Group** form (L2+) with name and about section; creator is automatically added as a member.
-  - **Your Groups** cards showing L1 joined groups, L2 created/joined groups, or all groups for L3, with member/task counts and **Open Group** link.
-- **Group workspace (`/groups/<id>`, L1+ authorized members/owners/L3):**
-  - Group header with `name`, `about`, creator, counts, and **Published | Nearing Deadline** sort toggle.
-  - Group task composer with deadlines, message flares (max 3), and **"Also show on Public Board"** toggle.
-  - Member list with **Add / Remove** controls (group creator L2 or L3; creator cannot be removed) and **Edit Group Details** form.
-  - **Danger Zone → Delete Group…** (group creator L2 or L3): high-friction modal with irreversible warning showing exact affected member/pending/completed counts, radio choices for **Pending tasks** (Make public / Move to another group the creator belongs to, resetting public-share flag off / Delete permanently) and **Completed tasks** (Move to Public History / Delete permanently), plus **exact group name type-to-confirm** input that unlocks **Delete Group Permanently**.
-- **Users tab (L2+):**
-  - Displays a pending count badge on the tab button (desktop & mobile) when user flare requests await review.
-  - **Flare Approvals Queue** card listing pending user role flare requests with optional review note, **Approve**, and **Reject** actions.
-  - **Message Flares** manager card to create reusable tags (allowlisted color palette) and modal-confirmed delete.
-  - Add Team Member form (L2 creates L1 only; L3 creates L1 or L2) with password visibility toggle.
-  - Registered Users table with initials avatars, approved user flares, color-coded role badges, **Reset Password** modal (L3), and modal-confirmed **Remove** action (strictly lower role levels).
+- **Users tab (L2+):** Full-width **Registered Users** table with rare actions stowed behind top-right buttons: **Flare Approvals** (`#approvalsModal`), **Message Flares** (`#messageFlaresModal`), and **Add User** (`#createUserModal`).
 - **Account tab:**
   - Identity summary card with initials avatar and role badge.
   - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).

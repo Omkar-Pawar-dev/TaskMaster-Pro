@@ -93,3 +93,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 - Require both client-side (button unlock in `ui.js`) and server-side exact match of `group.name` before deleting a group, paired with explicit routing choices for pending tasks (`public`, `delete`, or `move` to a group where the creator belongs with `is_public` reset to `False`) and completed tasks (`public_history` or `delete`).
 - Perform all reassignments, deletions, and group removal inside one atomic SQLAlchemy transaction with rollback on failure.
+
+## 2026-12-27 — Progressive disclosure & clutter-free UX
+
+- Prioritize **showing tasks, adding tasks, and task counts** on primary screens; stow rare-use workflows (deadline/flare/public editing, completion review, group creation, member management, user creation, flare moderation, and message flare management) behind compact single-button modals, dropdown menus, and the **Group Info** slide-over drawer.
+- Remove stale 48-hour auto-expiry copy from `/login` so new visitors understand TaskMaster Pro's actual features within seconds.
+- Keep all modal binding strictly in `app/static/js/ui.js` to preserve the strict `Content-Security-Policy`.
