@@ -1,4 +1,53 @@
 (() => {
+    // Light / Dark theme toggle with localStorage persistence (CSP-safe, no inline JS)
+    const THEME_KEY = "tm-theme";
+    const root = document.documentElement;
+    const themeButtons = document.querySelectorAll("[data-theme-toggle]");
+
+    function getPreferredTheme() {
+        try {
+            const saved = window.localStorage.getItem(THEME_KEY);
+            if (saved === "dark" || saved === "light") return saved;
+        } catch {
+            // Ignore storage restrictions
+        }
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+    }
+
+    function applyTheme(theme) {
+        const isDark = theme === "dark";
+        root.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+        themeButtons.forEach((btn) => {
+            btn.setAttribute("aria-pressed", String(isDark));
+            btn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+            btn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
+            const icon = btn.querySelector("i");
+            if (icon) {
+                icon.classList.toggle("bi-sun-fill", isDark);
+                icon.classList.toggle("bi-moon-stars-fill", !isDark);
+            }
+            const label = btn.querySelector("[data-theme-label]");
+            if (label) {
+                label.textContent = isDark ? "Light" : "Dark";
+            }
+        });
+    }
+
+    applyTheme(getPreferredTheme());
+    themeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const next = root.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+            try {
+                window.localStorage.setItem(THEME_KEY, next);
+            } catch {
+                // Ignore storage restrictions
+            }
+            applyTheme(next);
+        });
+    });
+
     // Update heading copy when switching Sign In / Create Account tabs
     const heading = document.getElementById("auth-heading");
     const subheading = document.getElementById("auth-subheading");
