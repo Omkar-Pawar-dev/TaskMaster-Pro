@@ -30,3 +30,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Enforce feature/fix/docs branches off `dev` merged with `--no-ff` instead of committing directly to `dev`, `master`, or `main`.
 - Provide `scripts/push-dev.ps1` for explicit, one-step-at-a-time pushes to `origin/dev`, paired with local soft push guards (`pushRemote = no-push`) on `master` and `main`.
 - Keep all workflow docs and `scripts/push-dev.ps1` strictly on `dev`; `scripts/promote_master.py` continues to exclude them from public `master`.
+
+## 2026-12-26 — Exclusion-based promotion & deploy rollout verification
+
+- Rewrite `scripts/promote_master.py` to use an exclusion-based incremental sync modeled on `quiz-platform/scripts/promote-master.mjs` (diff-only writes, stale file/empty dir pruning, dev/AI docs and caches excluded, deterministic `BUILD_ID` generated from promoted files).
+- Export `build_id` from the `promote-master` job outputs in `.github/workflows/ci-cd.yml` so `deploy-render` receives `EXPECTED_BUILD_ID` on push-triggered deployments.
+- Allow `scripts/verify_render_health.py` to retry when `/healthz` is still serving the previous build during a Render rollout (up to 300 seconds), while continuing to fail immediately on HTTP 404/non-5xx errors or invalid JSON responses.

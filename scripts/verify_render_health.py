@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 REQUEST_TIMEOUT_SECONDS = 10
 RETRY_INTERVAL_SECONDS = 10
-MAX_WAIT_SECONDS = 180
+MAX_WAIT_SECONDS = 300
 
 
 class HealthCheckError(RuntimeError):
@@ -53,9 +53,9 @@ def _check_once(url, expected_build_id, open_url):
     actual_build_id = payload.get("build_id")
     if actual_build_id != expected_build_id:
         actual = actual_build_id or "missing"
-        raise HealthCheckError(
-            "Render is healthy but serving a different build "
-            f"(expected {expected_build_id}, received {actual}); the deploy did not complete."
+        return (
+            False,
+            f"Render is still serving previous build ({actual}); waiting for {expected_build_id}",
         )
 
     return True, "expected build is healthy"
@@ -73,6 +73,7 @@ def verify_health(url, expected_build_id, open_url=urlopen, sleep=time.sleep, cl
         remaining = deadline - clock()
         if remaining <= 0:
             break
+        print(f"[health] {last_status} ({int(remaining)}s left)...", flush=True)
         sleep(min(RETRY_INTERVAL_SECONDS, remaining))
 
     raise HealthCheckError(
