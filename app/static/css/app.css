@@ -780,6 +780,213 @@ body {
   display: none;
 }
 
+/* Clutter-free WhatsApp-inspired workspace refinements */
+.tm-main-wrap {
+  max-width: 980px;
+}
+
+.tm-tab-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--tm-ink-subtle);
+  background: var(--tm-surface);
+  border: 1px solid var(--tm-border);
+  border-radius: 999px;
+  padding: 0 0.42rem;
+  line-height: 1.45;
+}
+
+.tm-nav-tabs .nav-link.active .tm-tab-count {
+  color: var(--tm-primary);
+  border-color: var(--tm-primary-border);
+  background: var(--tm-primary-soft);
+}
+
+.tm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--tm-ink-muted);
+  background: var(--tm-surface);
+  border: 1px solid var(--tm-border);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.tm-chip.is-danger {
+  background: var(--tm-danger-soft);
+  color: var(--tm-danger);
+  border-color: rgba(190, 18, 60, 0.25);
+}
+
+.tm-chip.is-warning {
+  background: var(--tm-warning-soft);
+  color: var(--tm-warning);
+  border-color: rgba(180, 83, 9, 0.25);
+}
+
+.tm-composer {
+  padding: 0.85rem 1rem;
+  background: var(--tm-surface-subtle);
+  border-bottom: 1px solid var(--tm-border);
+}
+
+@media (min-width: 768px) {
+  .tm-composer {
+    padding: 0.95rem 1.25rem;
+  }
+}
+
+.tm-composer-input {
+  background: var(--tm-surface);
+  border-color: var(--tm-border-strong);
+  min-height: 44px;
+}
+
+.tm-icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--tm-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--tm-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.tm-icon-btn:hover,
+.tm-icon-btn:focus-visible {
+  background: var(--tm-surface-subtle);
+  color: var(--tm-ink);
+  border-color: var(--tm-border);
+}
+
+.tm-icon-btn.is-success:hover,
+.tm-icon-btn.is-success:focus-visible {
+  background: var(--tm-success-soft);
+  color: var(--tm-success);
+  border-color: rgba(4, 120, 87, 0.25);
+}
+
+.tm-task-list > .tm-clean-row:last-child {
+  border-bottom: none;
+}
+
+.tm-clean-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--tm-border);
+  transition: background-color 0.12s ease;
+}
+
+@media (min-width: 768px) {
+  .tm-clean-row {
+    gap: 0.9rem;
+    padding: 0.9rem 1.25rem;
+  }
+}
+
+.tm-clean-row:hover {
+  background-color: rgba(99, 102, 241, 0.03);
+}
+
+[data-bs-theme="dark"] .tm-clean-row:hover {
+  background-color: rgba(148, 163, 184, 0.06);
+}
+
+.tm-clean-row.is-pending {
+  border-left: 3px solid var(--tm-warning);
+}
+
+.tm-row-link {
+  align-items: center;
+  color: inherit;
+}
+
+.tm-task-title {
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: var(--tm-ink);
+  line-height: 1.4;
+}
+
+.tm-clean-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  margin-top: 0.28rem;
+  font-size: 0.76rem;
+  color: var(--tm-ink-subtle);
+}
+
+.tm-meta-link {
+  color: var(--tm-primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.tm-meta-link:hover {
+  text-decoration: underline;
+}
+
+.tm-meta-muted {
+  color: var(--tm-ink-subtle);
+}
+
+.tm-avatar.is-group {
+  border-radius: 10px;
+  background: var(--tm-info-soft);
+  color: var(--tm-info);
+}
+
+.tm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.tm-status-pill.is-pending {
+  background: var(--tm-warning-soft);
+  color: var(--tm-warning);
+}
+
+.tm-status-pill.is-done {
+  background: var(--tm-success-soft);
+  color: var(--tm-success);
+}
+
+.tm-status-pill.is-returned {
+  background: var(--tm-danger-soft);
+  color: var(--tm-danger);
+}
+
+[data-bs-theme="dark"] .dropdown-menu {
+  background-color: var(--tm-surface);
+  border-color: var(--tm-border);
+}
+
+[data-bs-theme="dark"] .dropdown-item {
+  color: var(--tm-ink);
+}
+
+[data-bs-theme="dark"] .dropdown-item:hover,
+[data-bs-theme="dark"] .dropdown-item:focus {
+  background-color: var(--tm-surface-subtle);
+  color: var(--tm-ink);
+}
+
 .tm-empty-state {
   padding: 3rem 1.5rem;
   text-align: center;
