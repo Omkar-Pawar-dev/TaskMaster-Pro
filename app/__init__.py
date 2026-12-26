@@ -3,10 +3,29 @@ from pathlib import Path
 
 from flask import Flask
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
+
+
+def _normalize_postgresql_url(database_url):
+    try:
+        database_url = make_url(database_url)
+    except ArgumentError as exc:
+        raise RuntimeError("DATABASE_URL must be a valid PostgreSQL connection URL.") from exc
+
+    if database_url.get_backend_name() != "postgresql":
+        raise RuntimeError("Production requires PostgreSQL; SQLite is not supported.")
+    if database_url.drivername not in {
+        "postgresql",
+        "postgresql+psycopg",
+        "postgresql+psycopg2",
+    }:
+        raise RuntimeError("DATABASE_URL specifies an unsupported PostgreSQL driver.")
+
+    return database_url.set(drivername="postgresql+psycopg2")
 
 
 def create_app(test_config=None):
@@ -38,8 +57,9 @@ def create_app(test_config=None):
         database_url = flask_app.config["SQLALCHEMY_DATABASE_URI"]
         if not database_url:
             raise RuntimeError("DATABASE_URL must point to the production PostgreSQL database.")
-        if not database_url.startswith(("postgresql://", "postgresql+psycopg2://")):
-            raise RuntimeError("Production requires PostgreSQL; SQLite is not supported.")
+        flask_app.config["SQLALCHEMY_DATABASE_URI"] = str(
+            _normalize_postgresql_url(database_url)
+        )
 
         if not os.environ.get("SUPERADMIN_USER") or not os.environ.get("SUPERADMIN_PASS"):
             raise RuntimeError("SUPERADMIN_USER and SUPERADMIN_PASS must be configured.")

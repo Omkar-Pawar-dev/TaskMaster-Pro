@@ -15,3 +15,4 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Render deploys `master` only after CI; automated deployment verifies `/healthz`, which checks the PostgreSQL connection.
 - Production requires PostgreSQL, a configured session secret, and initial superadmin credentials. SQLite is permitted only through explicit test configuration; the production app has no SQLite or debug-server fallback.
 - Use Render's free web tier with an external free-tier PostgreSQL provider as a no-cost best effort. Providers can change free-tier limits or availability; no lifetime-free guarantee is possible. Repository changes do not provision services.
+- Normalize accepted PostgreSQL URL driver schemes to `postgresql+psycopg2`, matching the pinned installed driver and avoiding deployment failures when providers supply a psycopg 3 URL.

@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app import create_app, db
+from app import _normalize_postgresql_url, create_app, db
 from app.models import Todo, User
 
 
@@ -82,6 +82,15 @@ class TaskMasterAppTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "requires PostgreSQL"):
                 create_app({"BUILD_ID": "test"})
+
+    def test_postgresql_url_selecting_psycopg_uses_installed_driver(self):
+        normalized = _normalize_postgresql_url(
+            "postgresql+psycopg://user:password@db.example/app?sslmode=require"
+        )
+
+        self.assertEqual(normalized.drivername, "postgresql+psycopg2")
+        self.assertEqual(normalized.host, "db.example")
+        self.assertEqual(normalized.query["sslmode"], "require")
 
 
 if __name__ == "__main__":
