@@ -56,6 +56,7 @@ jobs:
       contents: write
     outputs:
       promoted: ${{ steps.promote.outputs.promoted }}
+      build_id: ${{ steps.promote.outputs.build_id }}
     steps:
       - name: Check out development branch
         uses: actions/checkout@v5
@@ -87,12 +88,16 @@ jobs:
           git -C ../master-wt add --all
 
           if git -C ../master-wt diff --cached --quiet; then
+            echo "No production file changes to promote to master."
             echo "promoted=false" >> "$GITHUB_OUTPUT"
+            git worktree remove --force ../master-wt
             exit 0
           fi
 
-          git -C ../master-wt commit -m "Promote verified production build from dev"
+          SHORT_SHA="$(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)"
+          git -C ../master-wt commit -m "Promote verified build from dev (${SHORT_SHA})"
           git -C ../master-wt push origin HEAD:master
+          git worktree remove --force ../master-wt
           echo "promoted=true" >> "$GITHUB_OUTPUT"
 
   deploy-render:
@@ -109,7 +114,7 @@ jobs:
       )
     needs: [test, promote-master]
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 8
     env:
       RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
       RENDER_SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
