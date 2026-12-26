@@ -28,6 +28,7 @@
                 <div class="card login-card p-4">
                     <div class="card-body">
                         <h2 class="text-center fw-bold text-primary mb-4">TaskMaster Pro</h2>
+                        <div id="service-wake-status" class="alert alert-info d-none" role="status" aria-live="polite"></div>
                         <form method="POST" action="{{ url_for('auth.login') }}">
                             <div class="mb-4">
                                 <label class="form-label fw-semibold">Access Role</label>
@@ -76,5 +77,6 @@
         // Ensure initial state is correct on load
         toggleFields();
     </script>
+    <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>
 </html>
