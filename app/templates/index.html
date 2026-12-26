@@ -16,14 +16,14 @@
 </head>
 
 <body>
-    <!-- Top App Bar -->
+    <!-- Compact Sticky App Bar -->
     <header class="tm-navbar">
-        <div class="container py-2 py-md-3 d-flex align-items-center justify-content-between gap-3">
-            <a class="tm-brand" href="{{ url_for('tasks.index') }}">
+        <div class="container-xl py-2 d-flex align-items-center justify-content-between gap-2 gap-md-3">
+            <a class="tm-brand flex-shrink-0" href="{{ url_for('tasks.index') }}">
                 <span class="tm-brand-icon" aria-hidden="true">
                     <i class="bi bi-check2-square"></i>
                 </span>
-                <span>TaskMaster Pro</span>
+                <span class="d-none d-sm-inline">TaskMaster Pro</span>
             </a>
 
             <!-- Desktop Inline Tabs -->
@@ -33,6 +33,7 @@
                         <button class="nav-link active" id="tasks-tab" data-bs-toggle="pill"
                             data-bs-target="#tasks" type="button" role="tab" aria-controls="tasks" aria-selected="true">
                             <i class="bi bi-list-check" aria-hidden="true"></i> Tasks
+                            <span class="tm-tab-count">{{ task_items|length }}</span>
                         </button>
                     </li>
                     {% if role_level >= 1 %}
@@ -41,7 +42,7 @@
                             data-bs-target="#groups" type="button" role="tab" aria-controls="groups" aria-selected="false">
                             <i class="bi bi-collection" aria-hidden="true"></i> Groups
                             {% if visible_groups %}
-                            <span class="badge rounded-pill text-bg-secondary ms-1">{{ visible_groups|length }}</span>
+                            <span class="tm-tab-count">{{ visible_groups|length }}</span>
                             {% endif %}
                         </button>
                     </li>
@@ -72,19 +73,20 @@
                 </ul>
             </nav>
 
-            <!-- User, Theme & Logout -->
-            <div class="d-flex align-items-center gap-2">
-                <span class="tm-role-badge tm-role-{{ role_level }} d-none d-sm-inline-flex">
-                    <i class="bi bi-circle-fill" style="font-size: 0.45rem;" aria-hidden="true"></i>
+            <!-- Compact User, Theme & Menu -->
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <span class="tm-role-badge tm-role-{{ role_level }} d-none d-lg-inline-flex">
+                    <i class="bi bi-circle-fill" style="font-size: 0.42rem;" aria-hidden="true"></i>
                     {{ role_name }} · {{ session['username'] }}
                 </span>
                 <button type="button" class="tm-theme-toggle" data-theme-toggle
                     aria-label="Switch to dark mode" aria-pressed="false" title="Toggle theme">
                     <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
-                    <span class="d-none d-lg-inline" data-theme-label>Dark</span>
+                    <span class="d-none d-xl-inline" data-theme-label>Dark</span>
                 </button>
-                <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1 fw-semibold">
-                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1 fw-semibold" title="Sign out">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    <span class="d-none d-xl-inline">Sign out</span>
                 </a>
                 <button class="btn btn-sm btn-outline-secondary d-md-none" type="button"
                     data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu" aria-label="Open menu">
@@ -105,26 +107,23 @@
         </div>
         <div class="offcanvas-body d-flex flex-column">
             <div class="d-grid gap-2 mb-auto">
-                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="tasks-tab">
-                    <i class="bi bi-list-check me-2" aria-hidden="true"></i> Tasks
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn d-flex justify-content-between align-items-center" type="button" data-target-tab="tasks-tab">
+                    <span><i class="bi bi-list-check me-2" aria-hidden="true"></i> Tasks</span>
+                    <span class="badge rounded-pill text-bg-secondary">{{ task_items|length }}</span>
                 </button>
                 {% if role_level >= 1 %}
-                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="groups-tab">
-                    <i class="bi bi-collection me-2" aria-hidden="true"></i> Groups
-                    {% if visible_groups %}
-                    <span class="badge rounded-pill text-bg-secondary ms-1">{{ visible_groups|length }}</span>
-                    {% endif %}
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn d-flex justify-content-between align-items-center" type="button" data-target-tab="groups-tab">
+                    <span><i class="bi bi-collection me-2" aria-hidden="true"></i> Groups</span>
+                    {% if visible_groups %}<span class="badge rounded-pill text-bg-secondary">{{ visible_groups|length }}</span>{% endif %}
                 </button>
                 {% endif %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="history-tab">
                     <i class="bi bi-archive me-2" aria-hidden="true"></i> History
                 </button>
                 {% if role_level >= 2 %}
-                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="admin-tab">
-                    <i class="bi bi-people me-2" aria-hidden="true"></i> Users
-                    {% if pending_flare_users %}
-                    <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }}</span>
-                    {% endif %}
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn d-flex justify-content-between align-items-center" type="button" data-target-tab="admin-tab">
+                    <span><i class="bi bi-people me-2" aria-hidden="true"></i> Users</span>
+                    {% if pending_flare_users %}<span class="badge rounded-pill text-bg-warning">{{ pending_flare_users|length }}</span>{% endif %}
                 </button>
                 {% endif %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="account-tab">
@@ -139,7 +138,7 @@
         </div>
     </div>
 
-    <main class="container py-4">
+    <main class="container-xl py-3 py-md-4 tm-main-wrap">
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
@@ -159,310 +158,216 @@
 
         <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
 
-        <!-- Summary Metrics Row -->
-        <div class="row g-3 mb-4">
-            <div class="col-12 col-sm-4">
-                <div class="tm-stat">
-                    <div>
-                        <div class="tm-stat-label">Active Tasks</div>
-                        <div class="tm-stat-value">{{ task_items|length }}</div>
-                    </div>
-                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4">
-                <div class="tm-stat">
-                    <div>
-                        <div class="tm-stat-label">Overdue</div>
-                        <div class="tm-stat-value {% if overdue_count %}text-danger{% endif %}">{{ overdue_count }}</div>
-                    </div>
-                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-alarm"></i></span>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4">
-                <div class="tm-stat">
-                    <div>
-                        <div class="tm-stat-label">Access Level</div>
-                        <div class="tm-stat-value">{{ role_name }}</div>
-                    </div>
-                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
-                </div>
-            </div>
-        </div>
-
         <div class="tab-content" id="dashboardTabsContent">
-            <!-- TASKS TAB -->
+            <!-- TASKS TAB (Primary clutter-free workspace) -->
             <section class="tab-pane fade show active" id="tasks" role="tabpanel" aria-labelledby="tasks-tab">
-                <div class="tm-card overflow-hidden">
-                    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div>
-                            <h1 class="h5 fw-bold mb-0">Shared Task Board</h1>
-                            <p class="small text-secondary mb-0">Optional deadlines replace auto-expiry — tasks stay visible until completed or deleted.</p>
-                        </div>
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <div class="tm-sort-group" role="group" aria-label="Sort tasks">
-                                <a href="{{ url_for('tasks.index', sort='published') }}"
-                                    class="tm-sort-link {% if sort_mode != 'deadline' %}active{% endif %}"
-                                    aria-current="{{ 'true' if sort_mode != 'deadline' else 'false' }}">
-                                    <i class="bi bi-clock-history" aria-hidden="true"></i> Published
-                                </a>
-                                <a href="{{ url_for('tasks.index', sort='deadline') }}"
-                                    class="tm-sort-link {% if sort_mode == 'deadline' %}active{% endif %}"
-                                    aria-current="{{ 'true' if sort_mode == 'deadline' else 'false' }}">
-                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> Nearing Deadline
-                                </a>
-                            </div>
-                            {% if role_level == 0 %}
-                            <span class="tm-role-badge tm-role-0">
-                                <i class="bi bi-eye" aria-hidden="true"></i> Read-only mode
-                            </span>
-                            {% endif %}
-                        </div>
+                <!-- Compact Metric Strip & Sort Control -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <h1 class="h5 fw-bold mb-0 me-1">Tasks</h1>
+                        <span class="tm-chip"><strong>{{ task_items|length }}</strong> active</span>
+                        {% if overdue_count %}
+                        <span class="tm-chip is-danger"><strong>{{ overdue_count }}</strong> overdue</span>
+                        {% endif %}
+                        {% if pending_completion_count %}
+                        <span class="tm-chip is-warning"><strong>{{ pending_completion_count }}</strong> awaiting review</span>
+                        {% endif %}
+                        {% if role_level == 0 %}
+                        <span class="tm-chip"><i class="bi bi-eye" aria-hidden="true"></i> Read-only</span>
+                        {% endif %}
                     </div>
 
+                    <div class="tm-sort-group" role="group" aria-label="Sort tasks">
+                        <a href="{{ url_for('tasks.index', sort='published') }}"
+                            class="tm-sort-link {% if sort_mode != 'deadline' %}active{% endif %}"
+                            aria-current="{{ 'true' if sort_mode != 'deadline' else 'false' }}">
+                            <i class="bi bi-clock-history" aria-hidden="true"></i>
+                            <span>Published</span>
+                        </a>
+                        <a href="{{ url_for('tasks.index', sort='deadline') }}"
+                            class="tm-sort-link {% if sort_mode == 'deadline' %}active{% endif %}"
+                            aria-current="{{ 'true' if sort_mode == 'deadline' else 'false' }}">
+                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            <span>Nearing Due</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="tm-card overflow-hidden">
+                    <!-- 1-Line WhatsApp-Style Composer (Options stowed cleanly behind button) -->
                     {% if role_level >= 1 %}
-                    <div class="p-3 p-md-4 border-bottom" style="background: var(--tm-surface-subtle);">
-                        <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task" class="d-flex flex-column gap-2">
+                    <div class="tm-composer">
+                        <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="d-flex flex-column flex-sm-row gap-2">
+                            <div class="d-flex align-items-center gap-2">
                                 <label for="newTaskInput" class="visually-hidden">New task description</label>
-                                <input type="text" id="newTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
-                                    placeholder="What needs to be done?" maxlength="2000" required>
-                                <button class="btn btn-tm-primary px-4 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" type="submit">
-                                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Task
+                                <input type="text" id="newTaskInput" name="new_task" class="form-control tm-composer-input flex-grow-1"
+                                    placeholder="Add a task…" maxlength="2000" required>
+                                <button class="btn tm-icon-btn flex-shrink-0" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#newTaskOptions"
+                                    aria-expanded="false" aria-controls="newTaskOptions"
+                                    title="Add deadline or flares" aria-label="More options: deadline and flares">
+                                    <i class="bi bi-sliders2" aria-hidden="true"></i>
+                                </button>
+                                <button class="btn btn-tm-primary px-3 px-sm-4 flex-shrink-0 d-inline-flex align-items-center gap-1" type="submit">
+                                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                    <span class="d-none d-sm-inline">Add</span>
                                 </button>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center gap-2 pt-1" data-deadline-group>
-                                <label for="newDeadlineMode" class="small fw-semibold text-secondary mb-0">
-                                    <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Deadline:
-                                </label>
-                                <select id="newDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto bg-white" data-deadline-mode>
-                                    <option value="none" selected>No deadline</option>
-                                    <option value="preset">Countdown preset</option>
-                                    <option value="exact">Date &amp; time (UTC)</option>
-                                </select>
-                                <select name="deadline_preset" class="form-select form-select-sm w-auto bg-white d-none" aria-label="Countdown preset" data-deadline-preset>
-                                    <option value="1h">In 1 hour</option>
-                                    <option value="6h">In 6 hours</option>
-                                    <option value="24h" selected>In 24 hours</option>
-                                    <option value="3d">In 3 days</option>
-                                    <option value="7d">In 7 days</option>
-                                    <option value="custom">Custom hours…</option>
-                                </select>
-                                <input type="number" name="deadline_custom_hours" class="form-control form-control-sm bg-white d-none"
-                                    style="max-width: 130px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
-                                <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
-                                    aria-label="Exact deadline date and time UTC" data-deadline-exact>
+
+                            <div class="collapse mt-2 pt-2 border-top" id="newTaskOptions" style="border-color: var(--tm-border) !important;">
+                                <div class="d-flex flex-wrap align-items-center gap-2" data-deadline-group>
+                                    <label for="newDeadlineMode" class="small fw-semibold text-secondary mb-0">
+                                        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Deadline
+                                    </label>
+                                    <select id="newDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto bg-white" data-deadline-mode>
+                                        <option value="none" selected>None</option>
+                                        <option value="preset">Countdown</option>
+                                        <option value="exact">Date &amp; time (UTC)</option>
+                                    </select>
+                                    <select name="deadline_preset" class="form-select form-select-sm w-auto bg-white d-none" aria-label="Countdown preset" data-deadline-preset>
+                                        <option value="1h">In 1 hour</option>
+                                        <option value="6h">In 6 hours</option>
+                                        <option value="24h" selected>In 24 hours</option>
+                                        <option value="3d">In 3 days</option>
+                                        <option value="7d">In 7 days</option>
+                                        <option value="custom">Custom hours…</option>
+                                    </select>
+                                    <input type="number" name="deadline_custom_hours" class="form-control form-control-sm bg-white d-none"
+                                        style="max-width: 115px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
+                                    <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
+                                        aria-label="Exact deadline date and time UTC" data-deadline-exact>
+                                </div>
+                                {% if message_flares %}
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
+                                    <span class="small fw-semibold text-secondary">
+                                        <i class="bi bi-tags me-1" aria-hidden="true"></i>Flares
+                                        <span class="fw-normal" data-flare-count>(0/{{ max_flares_per_task }})</span>
+                                    </span>
+                                    {% for flare in message_flares %}
+                                    <label class="tm-flare-check">
+                                        <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox">
+                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                             </div>
-                            {% if message_flares %}
-                            <div class="d-flex flex-wrap align-items-center gap-2 pt-1" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
-                                <span class="small fw-semibold text-secondary">
-                                    <i class="bi bi-tags me-1" aria-hidden="true"></i>Flares
-                                    <span class="fw-normal" data-flare-count>(0/{{ max_flares_per_task }})</span>:
-                                </span>
-                                {% for flare in message_flares %}
-                                <label class="tm-flare-check">
-                                    <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox">
-                                    <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                                </label>
-                                {% endfor %}
-                            </div>
-                            {% endif %}
                         </form>
                     </div>
                     {% endif %}
 
+                    <!-- Clean, Scannable Task List -->
                     {% if task_items %}
-                    <div role="list" aria-label="Active tasks">
+                    <div role="list" aria-label="Active tasks" class="tm-task-list">
                         {% for item in task_items %}
                         {% set task = item.task %}
                         {% set can_manage_task = role_level >= 2 or (role_level == 1 and task.user_id == session.get('user_id')) %}
-                        <div class="tm-task-row" role="listitem">
-                            {% if can_manage_task %}
-                            <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST"
-                                class="tm-task-edit-form" aria-label="Edit task {{ task.id }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
-                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
-                                    <div class="flex-grow-1 min-w-0">
-                                        <label for="task-input-{{ task.id }}" class="visually-hidden">Task description</label>
-                                        <input type="text" id="task-input-{{ task.id }}" name="updated_task"
-                                            value="{{ task.task }}" class="tm-task-input" maxlength="2000" required>
-                                        <div class="tm-task-meta">
-                                            <span class="fw-medium">{{ task.creator.username }}</span>
-                                            {% if task.creator.has_approved_flare %}
-                                            <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
-                                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
-                                            </span>
-                                            {% endif %}
-                                            {% if task.group and role_level >= 1 %}
-                                            <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="badge text-bg-light border text-decoration-none text-secondary">
-                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
-                                            </a>
-                                            {% elif task.group %}
-                                            <span class="badge text-bg-light border text-secondary">
-                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>Shared from group
-                                            </span>
-                                            {% endif %}
-                                            <span aria-hidden="true">·</span>
-                                            <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
-                                            <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
-                                                {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
-                                                <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
-                                            </span>
-                                            {% for flare in task.flares %}
-                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                                            {% endfor %}
-                                            {% if task.status == 'pending_approval' %}
-                                            <span class="badge text-bg-warning">
-                                                <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
-                                                {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
-                                            </span>
-                                            {% elif task.review_note %}
-                                            <span class="badge text-bg-light border text-secondary">
-                                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
-                                            </span>
-                                            {% endif %}
-                                        </div>
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
-                                            <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" aria-label="Update deadline for task {{ task.id }}" data-deadline-mode>
-                                                <option value="keep" selected>Keep deadline</option>
-                                                <option value="none">Clear deadline</option>
-                                                <option value="preset">Set countdown</option>
-                                                <option value="exact">Set date &amp; time</option>
-                                            </select>
-                                            <select name="deadline_preset" class="form-select form-select-sm w-auto tm-inline-select d-none" aria-label="Countdown preset" data-deadline-preset>
-                                                <option value="1h">1h</option>
-                                                <option value="6h">6h</option>
-                                                <option value="24h" selected>24h</option>
-                                                <option value="3d">3d</option>
-                                                <option value="7d">7d</option>
-                                                <option value="custom">Custom…</option>
-                                            </select>
-                                            <input type="number" name="deadline_custom_hours" class="form-control form-control-sm tm-inline-select d-none"
-                                                style="max-width: 110px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
-                                            <input type="datetime-local" name="deadline_exact" value="{{ item.due_input_value }}"
-                                                class="form-control form-control-sm w-auto tm-inline-select d-none" aria-label="Deadline date and time UTC" data-deadline-exact>
-                                            {% if message_flares %}
-                                            <input type="hidden" name="flares_present" value="1">
-                                            <details class="tm-flare-details">
-                                                <summary><i class="bi bi-tags" aria-hidden="true"></i> Flares ({{ task.flares|length }}/{{ max_flares_per_task }})</summary>
-                                                <div class="d-flex flex-wrap gap-1 mt-1" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
-                                                    {% set attached_ids = task.flares|map(attribute='id')|list %}
-                                                    {% for flare in message_flares %}
-                                                    <label class="tm-flare-check">
-                                                        <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox"
-                                                            {% if flare.id in attached_ids %}checked{% endif %}>
-                                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                                                    </label>
-                                                    {% endfor %}
-                                                    <span class="small text-secondary ms-1 align-self-center" data-flare-count>({{ task.flares|length }}/{{ max_flares_per_task }})</span>
-                                                </div>
-                                            </details>
-                                            {% endif %}
-                                        </div>
-                                    </div>
+                        {% set attached_ids = task.flares|map(attribute='id')|list %}
+                        <article class="tm-clean-row {% if task.status == 'pending_approval' %}is-pending{% endif %}" role="listitem">
+                            <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+
+                            <div class="flex-grow-1 min-w-0">
+                                <!-- Row 1: Primary task text + right-aligned urgency pill -->
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <div class="tm-task-title text-break">{{ task.task }}</div>
+                                    {% if task.due_at %}
+                                    <span class="tm-deadline-pill is-{{ item.deadline_tier }} flex-shrink-0"
+                                        title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC">
+                                        <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
+                                    </span>
+                                    {% endif %}
                                 </div>
-                                <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-sm-2">
-                                    <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
-                                        Save
-                                    </button>
-                                </div>
-                            </form>
-                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                                {% if task.status == 'active' and role_level >= 1 %}
-                                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold" title="Mark complete (requires L2+ confirmation)">
-                                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                                        <span class="d-none d-lg-inline ms-1">Complete</span>
-                                    </button>
-                                </form>
-                                {% elif task.status == 'pending_approval' and item.can_approve %}
-                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 130px;" maxlength="300" placeholder="Note (opt.)" aria-label="Review note for task {{ task.id }}">
-                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
-                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
-                                </form>
-                                {% endif %}
-                                <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST"
-                                    class="flex-shrink-0" aria-label="Delete task {{ task.id }}">
-                                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
-                                        data-bs-toggle="modal" data-bs-target="#confirmModal"
-                                        data-confirm-title="Delete task?"
-                                        data-confirm-body="This will permanently remove this task for everyone on the board."
-                                        data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
-                                        data-confirm-cta="Delete Task">
-                                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                                        <span class="visually-hidden">Delete task</span>
-                                    </button>
-                                </form>
-                            </div>
-                            {% else %}
-                            <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
-                                <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
-                                <div class="flex-grow-1 min-w-0">
-                                    <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
-                                    <div class="tm-task-meta">
-                                        <span class="fw-medium">{{ task.creator.username }}</span>
-                                        {% if task.creator.has_approved_flare %}
-                                        <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
-                                            <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
-                                        </span>
-                                        {% endif %}
-                                        {% if task.group and role_level >= 1 %}
-                                        <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="badge text-bg-light border text-decoration-none text-secondary">
-                                            <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
-                                        </a>
-                                        {% elif task.group %}
-                                        <span class="badge text-bg-light border text-secondary">
-                                            <i class="bi bi-collection me-1" aria-hidden="true"></i>Shared from group
-                                        </span>
-                                        {% endif %}
-                                        <span aria-hidden="true">·</span>
-                                        <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
-                                        <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
-                                            {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
-                                            <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
-                                        </span>
-                                        {% for flare in task.flares %}
-                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                                        {% endfor %}
-                                        {% if task.status == 'pending_approval' %}
-                                        <span class="badge text-bg-warning">
-                                            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
-                                            {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
-                                        </span>
-                                        {% elif task.review_note %}
-                                        <span class="badge text-bg-light border text-secondary">
-                                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
-                                        </span>
-                                        {% endif %}
-                                    </div>
+
+                                <!-- Row 2: Whisper-quiet metadata line -->
+                                <div class="tm-clean-meta">
+                                    <span class="fw-medium">{{ task.creator.username }}</span>
+                                    {% if task.creator.has_approved_flare %}
+                                    <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                        {{ task.creator.flare_label }}
+                                    </span>
+                                    {% endif %}
+                                    <span aria-hidden="true">·</span>
+                                    <span>{{ task.date_created.strftime('%d %b, %H:%M') }}</span>
+                                    {% if task.group and role_level >= 1 %}
+                                    <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="tm-meta-link">
+                                        <i class="bi bi-collection" aria-hidden="true"></i> {{ task.group.name }}
+                                    </a>
+                                    {% elif task.group %}
+                                    <span class="tm-meta-muted"><i class="bi bi-collection" aria-hidden="true"></i> Group</span>
+                                    {% endif %}
+                                    {% for flare in task.flares %}
+                                    <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                    {% endfor %}
+                                    {% if task.status == 'pending_approval' %}
+                                    <span class="tm-status-pill is-pending">
+                                        <i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting approval
+                                    </span>
+                                    {% elif task.review_note %}
+                                    <span class="tm-status-pill is-returned" title="Returned note: {{ task.review_note }}">
+                                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{ task.review_note }}
+                                    </span>
+                                    {% endif %}
                                 </div>
                             </div>
+
+                            <!-- Row Actions: Single quick button + single overflow menu -->
                             {% if role_level >= 1 %}
-                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                            <div class="d-flex align-items-center gap-1 flex-shrink-0 align-self-start align-self-sm-center">
                                 {% if task.status == 'active' %}
                                 <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">
-                                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Mark Complete
+                                    <button type="submit" class="btn tm-icon-btn is-success" title="Mark complete (requires approval)" aria-label="Mark task complete">
+                                        <i class="bi bi-check2" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 {% elif task.status == 'pending_approval' and item.can_approve %}
-                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 130px;" maxlength="300" placeholder="Note (opt.)" aria-label="Review note for task {{ task.id }}">
-                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
-                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
-                                </form>
+                                <button type="button" class="btn btn-sm btn-success fw-semibold px-2"
+                                    data-bs-toggle="modal" data-bs-target="#reviewTaskModal"
+                                    data-task-text="{{ task.task }}"
+                                    data-approve-action="{{ url_for('tasks.approve_complete', task_id=task.id) }}"
+                                    data-reject-action="{{ url_for('tasks.reject_complete', task_id=task.id) }}"
+                                    data-return-to="">
+                                    Review
+                                </button>
+                                {% endif %}
+
+                                {% if can_manage_task %}
+                                <div class="dropdown">
+                                    <button class="btn tm-icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Task actions">
+                                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                        <li>
+                                            <button type="button" class="dropdown-item d-flex align-items-center gap-2"
+                                                data-bs-toggle="modal" data-bs-target="#editTaskModal"
+                                                data-edit-action="{{ url_for('tasks.edit_task', task_id=task.id) }}"
+                                                data-task-text="{{ task.task }}"
+                                                data-due-value="{{ item.due_input_value }}"
+                                                data-flare-ids="{{ attached_ids|join(',') }}"
+                                                data-is-group="{{ '1' if task.group_id else '0' }}"
+                                                data-is-public="{{ '1' if task.is_public else '0' }}"
+                                                data-return-to="">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i> Edit task, deadline &amp; flares
+                                            </button>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <button type="button" class="dropdown-item text-danger d-flex align-items-center gap-2"
+                                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                data-confirm-title="Delete task?"
+                                                data-confirm-body="This will permanently remove this task for everyone."
+                                                data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
+                                                data-confirm-cta="Delete Task">
+                                                <i class="bi bi-trash3" aria-hidden="true"></i> Delete task
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
                                 {% endif %}
                             </div>
                             {% endif %}
-                            {% endif %}
-                        </div>
+                        </article>
                         {% endfor %}
                     </div>
                     {% else %}
@@ -471,7 +376,7 @@
                         <h2 class="h6 fw-bold text-dark mb-1">All caught up</h2>
                         <p class="small mb-0">
                             {% if role_level >= 1 %}
-                            No active tasks right now. Add your first task above to get started.
+                            No active tasks right now. Add one above to get started.
                             {% else %}
                             No active tasks right now. Check back later for updates.
                             {% endif %}
@@ -481,74 +386,111 @@
                 </div>
             </section>
 
-            <!-- GROUPS TAB (Level 1+, hidden from Guests) -->
+            <!-- GROUPS TAB (L1+, hidden from Guests) -->
             {% if role_level >= 1 %}
             <section class="tab-pane fade" id="groups" role="tabpanel" aria-labelledby="groups-tab">
-                <div class="row g-4">
-                    {% if role_level >= 2 %}
-                    <div class="col-lg-4">
-                        <div class="tm-card p-4">
-                            <h2 class="h6 fw-bold mb-1" id="create-group-heading">Create Group</h2>
-                            <p class="small text-secondary mb-3">Organize scoped tasks and members. Hidden from Guests.</p>
-                            <form action="{{ url_for('groups.create_group') }}" method="POST" aria-labelledby="create-group-heading">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="mb-3">
-                                    <label for="newGroupName" class="form-label">Group name</label>
-                                    <input type="text" id="newGroupName" name="name" class="form-control"
-                                        placeholder="e.g. Backend Team" maxlength="80" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="newGroupAbout" class="form-label">About</label>
-                                    <textarea id="newGroupAbout" name="about" class="form-control" rows="3"
-                                        placeholder="What is this group responsible for?" maxlength="500"></textarea>
-                                </div>
-                                <button type="submit" class="btn btn-tm-primary w-100">Create Group</button>
-                            </form>
-                        </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-0">Groups</h2>
+                        <p class="small text-secondary mb-0">
+                            {% if role_level == 3 %}All configured groups.{% elif role_level == 2 %}Groups you created or joined.{% else %}Groups you belong to.{% endif %}
+                        </p>
                     </div>
+                    {% if role_level >= 2 %}
+                    <button type="button" class="btn btn-tm-primary btn-sm px-3 d-inline-flex align-items-center gap-1"
+                        style="min-height: 38px;" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> New Group
+                    </button>
                     {% endif %}
+                </div>
 
-                    <div class="{% if role_level >= 2 %}col-lg-8{% else %}col-12{% endif %}">
-                        <div class="tm-card overflow-hidden">
-                            <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                <div>
-                                    <h2 class="h6 fw-bold mb-0">Your Groups</h2>
-                                    <p class="small text-secondary mb-0">
-                                        {% if role_level == 3 %}
-                                        Showing all configured groups (Superadmin access).
-                                        {% elif role_level == 2 %}
-                                        Showing groups you created or belong to.
-                                        {% else %}
-                                        Showing groups you have been added to.
-                                        {% endif %}
-                                    </p>
+                <div class="tm-card overflow-hidden">
+                    {% if visible_groups %}
+                    <div class="tm-task-list">
+                        {% for g in visible_groups %}
+                        <a href="{{ url_for('groups.view_group', group_id=g.id) }}" class="tm-clean-row tm-row-link text-decoration-none">
+                            <span class="tm-avatar is-group" aria-hidden="true">{{ g.name[:2] }}</span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="tm-task-title text-truncate">{{ g.name }}</span>
+                                    {% if g.created_by_id == session.get('user_id') %}
+                                    <span class="badge text-bg-primary">Owner</span>
+                                    {% endif %}
+                                </div>
+                                <div class="tm-clean-meta text-truncate">
+                                    <span>{{ g.about or 'No description' }}</span>
                                 </div>
                             </div>
-                            {% if visible_groups %}
-                            <div class="row g-3 p-3 p-md-4">
-                                {% for g in visible_groups %}
-                                <div class="col-md-6">
-                                    <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between" style="border-color: var(--tm-border) !important;">
-                                        <div>
-                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                                <h3 class="h6 fw-bold mb-0 text-truncate">{{ g.name }}</h3>
-                                                {% if g.created_by_id == session.get('user_id') %}
-                                                <span class="badge text-bg-primary">Owner</span>
-                                                {% else %}
-                                                <span class="badge text-bg-secondary">Member</span>
-                                                {% endif %}
-                                            </div>
-                                            <p class="small text-secondary mb-3">{{ g.about or 'No description provided yet.' }}</p>
-                                        </div>
-                                        <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top" style="border-color: var(--tm-border) !important;">
-                                            <span class="small text-secondary">
-                                                <i class="bi bi-people me-1" aria-hidden="true"></i>{{ g.memberships|length }}
-                                                <span class="mx-1">·</span>
-                                                <i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ g.tasks|length }}
-                                            </span>
-                                            <a href="{{ url_for('groups.view_group', group_id=g.id) }}" class="btn btn-sm btn-outline-primary fw-semibold">
-                                                Open Group
-                                            </a>
+                            <div class="d-flex align-items-center gap-3 flex-shrink-0 small text-secondary">
+                                <span title="Members"><i class="bi bi-people me-1" aria-hidden="true"></i>{{ g.memberships|length }}</span>
+                                <span title="Tasks"><i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ g.tasks|length }}</span>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="tm-empty-state">
+                        <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
+                        <h3 class="h6 fw-bold text-dark mb-1">No groups yet</h3>
+                        <p class="small mb-0">
+                            {% if role_level >= 2 %}
+                            Click <strong>New Group</strong> to create a private workspace for your team.
+                            {% else %}
+                            You haven't been added to any groups yet.
+                            {% endif %}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- HISTORY TAB (Separated Public vs. Groups) -->
+            <section class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-0">History</h2>
+                        <p class="small text-secondary mb-0">Verified completed tasks, kept separate for Public and Groups.</p>
+                    </div>
+                    <ul class="nav tm-nav-tabs" id="historyFilterTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="history-public-tab" data-bs-toggle="pill"
+                                data-bs-target="#history-public" type="button" role="tab" aria-controls="history-public" aria-selected="true">
+                                Public <span class="tm-tab-count">{{ public_history|length }}</span>
+                            </button>
+                        </li>
+                        {% if role_level >= 1 %}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="history-group-tab" data-bs-toggle="pill"
+                                data-bs-target="#history-group" type="button" role="tab" aria-controls="history-group" aria-selected="false">
+                                Groups <span class="tm-tab-count">{{ group_history|length }}</span>
+                            </button>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </div>
+
+                <div class="tm-card overflow-hidden">
+                    <div class="tab-content" id="historyTabsContent">
+                        <!-- Public History -->
+                        <div class="tab-pane fade show active" id="history-public" role="tabpanel" aria-labelledby="history-public-tab">
+                            {% if public_history %}
+                            <div class="tm-task-list">
+                                {% for task in public_history %}
+                                <div class="tm-clean-row">
+                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="tm-task-title text-break">{{ task.task }}</div>
+                                        <div class="tm-clean-meta">
+                                            <span class="tm-status-pill is-done"><i class="bi bi-check2-all" aria-hidden="true"></i> Done</span>
+                                            <span>{{ task.creator.username }}</span>
+                                            {% if task.completed_by_user %}<span>· Confirmed by {{ task.completed_by_user.username }}</span>{% endif %}
+                                            {% if task.completed_at %}<span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }}</span>{% endif %}
+                                            {% for flare in task.flares %}
+                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                            {% endfor %}
+                                            {% if task.review_note %}<span class="tm-meta-muted">· "{{ task.review_note }}"</span>{% endif %}
                                         </div>
                                     </div>
                                 </div>
@@ -556,95 +498,9 @@
                             </div>
                             {% else %}
                             <div class="tm-empty-state">
-                                <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
-                                <h3 class="h6 fw-bold text-dark mb-1">No groups yet</h3>
-                                <p class="small mb-0">
-                                    {% if role_level >= 2 %}
-                                    Create your first group to collaborate privately with selected team members.
-                                    {% else %}
-                                    You haven't been added to any groups yet. A Manager or Superadmin can invite you.
-                                    {% endif %}
-                                </p>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </section>
-            {% endif %}
-
-            <!-- HISTORY / COMPLETED TASKS STASH TAB -->
-            <section class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
-                <div class="tm-card overflow-hidden">
-                    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div>
-                            <h2 class="h5 fw-bold mb-0">Completed Task History</h2>
-                            <p class="small text-secondary mb-0">Confirmed completed tasks are archived here, keeping Public and Group history separated.</p>
-                        </div>
-                        <ul class="nav tm-nav-tabs" id="historyFilterTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="history-public-tab" data-bs-toggle="pill"
-                                    data-bs-target="#history-public" type="button" role="tab" aria-controls="history-public" aria-selected="true">
-                                    Public ({{ public_history|length }})
-                                </button>
-                            </li>
-                            {% if role_level >= 1 %}
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="history-group-tab" data-bs-toggle="pill"
-                                    data-bs-target="#history-group" type="button" role="tab" aria-controls="history-group" aria-selected="false">
-                                    Groups ({{ group_history|length }})
-                                </button>
-                            </li>
-                            {% endif %}
-                        </ul>
-                    </div>
-
-                    <div class="tab-content" id="historyTabsContent">
-                        <!-- Public History -->
-                        <div class="tab-pane fade show active" id="history-public" role="tabpanel" aria-labelledby="history-public-tab">
-                            {% if public_history %}
-                            {% for task in public_history %}
-                            <div class="tm-task-row">
-                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
-                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
-                                    <div class="flex-grow-1 min-w-0">
-                                        <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
-                                        <div class="tm-task-meta">
-                                            <span class="badge text-bg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Completed</span>
-                                            <span class="fw-medium">{{ task.creator.username }}</span>
-                                            {% if task.creator.has_approved_flare %}
-                                            <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
-                                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
-                                            </span>
-                                            {% endif %}
-                                            {% if task.completion_requester %}
-                                            <span>· Requested by {{ task.completion_requester.username }}</span>
-                                            {% endif %}
-                                            {% if task.completed_by_user %}
-                                            <span>· Approved by {{ task.completed_by_user.username }}</span>
-                                            {% endif %}
-                                            {% if task.completed_at %}
-                                            <span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }} UTC</span>
-                                            {% endif %}
-                                            {% if task.due_at %}
-                                            <span class="badge text-bg-light border text-secondary">Due {{ task.due_at.strftime('%d %b, %H:%M') }} UTC</span>
-                                            {% endif %}
-                                            {% for flare in task.flares %}
-                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                                            {% endfor %}
-                                        </div>
-                                        {% if task.review_note %}
-                                        <div class="small text-secondary ps-2 mt-1">Reviewer note: {{ task.review_note }}</div>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                            {% endfor %}
-                            {% else %}
-                            <div class="tm-empty-state">
                                 <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-archive"></i></div>
                                 <h3 class="h6 fw-bold text-dark mb-1">No completed public tasks yet</h3>
-                                <p class="small mb-0">Once a Manager or Superadmin confirms a completed task, it will be archived here.</p>
+                                <p class="small mb-0">Confirmed tasks appear here automatically.</p>
                             </div>
                             {% endif %}
                         </div>
@@ -653,48 +509,32 @@
                         {% if role_level >= 1 %}
                         <div class="tab-pane fade" id="history-group" role="tabpanel" aria-labelledby="history-group-tab">
                             {% if group_history %}
-                            {% for task in group_history %}
-                            <div class="tm-task-row">
-                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
-                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                            <div class="tm-task-list">
+                                {% for task in group_history %}
+                                <div class="tm-clean-row">
+                                    <span class="tm-avatar is-group mt-1" aria-hidden="true">{{ task.group.name[:2] if task.group else 'G' }}</span>
                                     <div class="flex-grow-1 min-w-0">
-                                        <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
-                                        <div class="tm-task-meta">
-                                            <span class="badge text-bg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Completed</span>
-                                            {% if task.group %}
-                                            <span class="badge text-bg-light border text-secondary">
-                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
-                                            </span>
-                                            {% endif %}
-                                            {% if task.is_public %}
-                                            <span class="badge text-bg-info">Shared publicly</span>
-                                            {% endif %}
-                                            <span class="fw-medium">{{ task.creator.username }}</span>
-                                            {% if task.completion_requester %}
-                                            <span>· Requested by {{ task.completion_requester.username }}</span>
-                                            {% endif %}
-                                            {% if task.completed_by_user %}
-                                            <span>· Approved by {{ task.completed_by_user.username }}</span>
-                                            {% endif %}
-                                            {% if task.completed_at %}
-                                            <span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }} UTC</span>
-                                            {% endif %}
+                                        <div class="tm-task-title text-break">{{ task.task }}</div>
+                                        <div class="tm-clean-meta">
+                                            <span class="tm-status-pill is-done"><i class="bi bi-check2-all" aria-hidden="true"></i> Done</span>
+                                            {% if task.group %}<span>{{ task.group.name }}</span>{% endif %}
+                                            {% if task.is_public %}<span class="badge text-bg-info">Shared publicly</span>{% endif %}
+                                            <span>· {{ task.creator.username }}</span>
+                                            {% if task.completed_by_user %}<span>· Confirmed by {{ task.completed_by_user.username }}</span>{% endif %}
+                                            {% if task.completed_at %}<span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }}</span>{% endif %}
                                             {% for flare in task.flares %}
                                             <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                             {% endfor %}
                                         </div>
-                                        {% if task.review_note %}
-                                        <div class="small text-secondary ps-2 mt-1">Reviewer note: {{ task.review_note }}</div>
-                                        {% endif %}
                                     </div>
                                 </div>
+                                {% endfor %}
                             </div>
-                            {% endfor %}
                             {% else %}
                             <div class="tm-empty-state">
                                 <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
                                 <h3 class="h6 fw-bold text-dark mb-1">No completed group tasks yet</h3>
-                                <p class="small mb-0">Completed tasks from your groups stay archived here, separate from Public History.</p>
+                                <p class="small mb-0">Group completions stay separated here from Public History.</p>
                             </div>
                             {% endif %}
                         </div>
@@ -703,198 +543,89 @@
                 </div>
             </section>
 
-            <!-- USERS TAB (Level 2+) -->
+            <!-- USERS TAB (L2+, rare actions stowed in modals) -->
             {% if role_level >= 2 %}
             <section class="tab-pane fade" id="admin" role="tabpanel" aria-labelledby="admin-tab">
-                <!-- Pending User Flare Approvals Queue -->
-                <div class="tm-card overflow-hidden mb-4">
-                    <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div>
-                            <h2 class="h6 fw-bold mb-0">
-                                Flare Approvals Queue
-                                {% if pending_flare_users %}
-                                <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }} pending</span>
-                                {% endif %}
-                            </h2>
-                            <p class="small text-secondary mb-0">User role flares remain hidden publicly until approved by a Manager or Superadmin.</p>
-                        </div>
-                    </div>
-                    {% if pending_flare_users %}
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
-                        {% for pu in pending_flare_users %}
-                        <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="tm-avatar" aria-hidden="true">{{ pu.username[:2] }}</span>
-                                <span class="fw-semibold">{{ pu.username }}</span>
-                                <span class="small text-secondary">requested</span>
-                                <span class="tm-flare-pill tm-flare-{{ pu.flare_color or 'indigo' }} is-user-flare">
-                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ pu.flare_label }}
-                                </span>
-                            </div>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <form action="{{ url_for('flares.approve_user_flare', user_id=pu.id) }}" method="POST" class="d-inline-flex gap-2 align-items-center">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" maxlength="200" placeholder="Optional note" aria-label="Approval note for {{ pu.username }}">
-                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
-                                </form>
-                                <form action="{{ url_for('flares.reject_user_flare', user_id=pu.id) }}" method="POST" class="d-inline-flex">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
-                                </form>
-                            </div>
-                        </div>
-                        {% endfor %}
+                        <h2 class="h5 fw-bold mb-0">Users</h2>
+                        <p class="small text-secondary mb-0">{{ all_users|length }} account{{ '' if all_users|length == 1 else 's' }}.</p>
                     </div>
-                    {% else %}
-                    <div class="p-4 text-center small text-secondary">
-                        No pending user flare requests right now.
-                    </div>
-                    {% endif %}
-                </div>
-
-                <!-- Message Flares Manager (L2+) -->
-                <div class="tm-card p-4 mb-4">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                        <div>
-                            <h2 class="h6 fw-bold mb-0">Message Flares</h2>
-                            <p class="small text-secondary mb-0">Create reusable tags (max {{ max_flares_per_task }} attached per task by any L1+ user).</p>
-                        </div>
-                    </div>
-                    <form action="{{ url_for('flares.create_message_flare') }}" method="POST" class="d-flex flex-wrap gap-2 mb-3">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="text" name="name" class="form-control form-control-sm flex-grow-1" style="max-width: 240px;"
-                            placeholder="e.g. Urgent, Blocked, Backend" maxlength="32" required aria-label="New message flare name">
-                        <select name="color" class="form-select form-select-sm w-auto" aria-label="New message flare color">
-                            {% for c in flare_colors %}
-                            <option value="{{ c }}">{{ c|capitalize }}</option>
-                            {% endfor %}
-                        </select>
-                        <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Add Flare</button>
-                    </form>
-                    {% if message_flares %}
                     <div class="d-flex flex-wrap gap-2">
-                        {% for flare in message_flares %}
-                        <div class="d-inline-flex align-items-center gap-1 border rounded-3 px-2 py-1" style="border-color: var(--tm-border) !important;">
-                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
-                            <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1"
-                                aria-label="Delete flare {{ flare.name }}"
-                                data-bs-toggle="modal" data-bs-target="#confirmModal"
-                                data-confirm-title="Delete flare '{{ flare.name }}'?"
-                                data-confirm-body="This removes the flare from every task that currently uses it."
-                                data-confirm-action="{{ url_for('flares.delete_message_flare', flare_id=flare.id) }}"
-                                data-confirm-cta="Delete Flare">
-                                <i class="bi bi-x-circle" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                        {% endfor %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold position-relative"
+                            data-bs-toggle="modal" data-bs-target="#approvalsModal">
+                            <i class="bi bi-patch-check me-1" aria-hidden="true"></i> Flare Approvals
+                            {% if pending_flare_users %}
+                            <span class="badge rounded-pill text-bg-warning ms-1">{{ pending_flare_users|length }}</span>
+                            {% endif %}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold"
+                            data-bs-toggle="modal" data-bs-target="#messageFlaresModal">
+                            <i class="bi bi-tags me-1" aria-hidden="true"></i> Message Flares
+                        </button>
+                        <button type="button" class="btn btn-sm btn-tm-primary px-3 d-inline-flex align-items-center gap-1"
+                            style="min-height: 36px;" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                            <i class="bi bi-person-plus" aria-hidden="true"></i> Add User
+                        </button>
                     </div>
-                    {% else %}
-                    <p class="small text-secondary mb-0">No message flares created yet.</p>
-                    {% endif %}
                 </div>
 
-                <div class="row g-4">
-                    <div class="col-lg-4">
-                        <div class="tm-card p-4">
-                            <h2 class="h6 fw-bold mb-1" id="create-user-heading">Add Team Member</h2>
-                            <p class="small text-secondary mb-3">Create a new account with role-appropriate access.</p>
-                            <form action="{{ url_for('admin.create_user') }}" method="POST" aria-labelledby="create-user-heading">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="mb-3">
-                                    <label for="newUsername" class="form-label">Username</label>
-                                    <input type="text" id="newUsername" name="username" class="form-control"
-                                        placeholder="e.g. alex" autocomplete="off" spellcheck="false" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="newUserPassword" class="form-label">Temporary password</label>
-                                    <div class="tm-password-wrap">
-                                        <input type="password" id="newUserPassword" name="password" class="form-control"
-                                            placeholder="Enter a password" autocomplete="new-password" required>
-                                        <button type="button" class="tm-password-toggle" data-toggle-target="newUserPassword"
-                                            aria-label="Show password" aria-pressed="false" aria-controls="newUserPassword">
-                                            <i class="bi bi-eye" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="mb-4">
-                                    <label for="targetLevel" class="form-label">Role</label>
-                                    <select id="targetLevel" name="target_level" class="form-select">
-                                        <option value="1">Standard User (L1)</option>
-                                        {% if role_level == 3 %}
-                                        <option value="2">Manager (L2)</option>
-                                        {% endif %}
-                                    </select>
-                                </div>
-                                <button type="submit" class="btn btn-tm-primary w-100">Create User</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-8">
-                        <div class="tm-card overflow-hidden">
-                            <div class="p-4 border-bottom d-flex align-items-center justify-content-between">
-                                <div>
-                                    <h2 class="h6 fw-bold mb-0">Registered Users</h2>
-                                    <p class="small text-secondary mb-0">{{ all_users|length }} account{{ '' if all_users|length == 1 else 's' }} configured.</p>
-                                </div>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr class="small text-secondary">
-                                            <th class="ps-4">USER</th>
-                                            <th>ROLE</th>
-                                            <th class="text-end pe-4">ACTIONS</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for u in all_users %}
-                                        {% set u_role_name = 'Superadmin' if u.role_level == 3 else ('Manager' if u.role_level == 2 else 'User') %}
-                                        <tr>
-                                            <td class="ps-4">
-                                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="tm-avatar" aria-hidden="true">{{ u.username[:2] }}</span>
-                                                    <span class="fw-semibold">{{ u.username }}</span>
-                                                    {% if u.has_approved_flare %}
-                                                    <span class="tm-flare-pill tm-flare-{{ u.flare_color }} is-user-flare">
-                                                        <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ u.flare_label }}
-                                                    </span>
-                                                    {% endif %}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <span class="tm-role-badge tm-role-{{ u.role_level }}">
-                                                    {{ u_role_name }} (L{{ u.role_level }})
-                                                </span>
-                                            </td>
-                                            <td class="text-end pe-4">
-                                                <div class="d-inline-flex align-items-center gap-2">
-                                                    {% if role_level == 3 %}
-                                                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
-                                                        data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
-                                                        data-reset-user="{{ u.username }}"
-                                                        data-reset-action="{{ url_for('admin.reset_password', user_id=u.id) }}">
-                                                        Reset Password
-                                                    </button>
-                                                    {% endif %}
-                                                    {% if role_level > u.role_level %}
-                                                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
-                                                        data-bs-toggle="modal" data-bs-target="#confirmModal"
-                                                        data-confirm-title="Remove {{ u.username }}?"
-                                                        data-confirm-body="This user will lose access immediately. Their account cannot be recovered."
-                                                        data-confirm-action="{{ url_for('admin.delete_user', user_id=u.id) }}"
-                                                        data-confirm-cta="Remove User">
-                                                        Remove
-                                                    </button>
-                                                    {% endif %}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                <div class="tm-card overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
+                                <tr class="small text-secondary">
+                                    <th class="ps-4">USER</th>
+                                    <th>ROLE</th>
+                                    <th class="text-end pe-4">ACTIONS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for u in all_users %}
+                                {% set u_role_name = 'Superadmin' if u.role_level == 3 else ('Manager' if u.role_level == 2 else 'User') %}
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <span class="tm-avatar" aria-hidden="true">{{ u.username[:2] }}</span>
+                                            <span class="fw-semibold">{{ u.username }}</span>
+                                            {% if u.has_approved_flare %}
+                                            <span class="tm-flare-pill tm-flare-{{ u.flare_color }} is-user-flare">
+                                                {{ u.flare_label }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="tm-role-badge tm-role-{{ u.role_level }}">
+                                            {{ u_role_name }} (L{{ u.role_level }})
+                                        </span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="d-inline-flex align-items-center gap-2">
+                                            {% if role_level == 3 %}
+                                            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
+                                                data-reset-user="{{ u.username }}"
+                                                data-reset-action="{{ url_for('admin.reset_password', user_id=u.id) }}">
+                                                Reset
+                                            </button>
+                                            {% endif %}
+                                            {% if role_level > u.role_level %}
+                                            <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                data-confirm-title="Remove {{ u.username }}?"
+                                                data-confirm-body="This user will lose access immediately. Their account cannot be recovered."
+                                                data-confirm-action="{{ url_for('admin.delete_user', user_id=u.id) }}"
+                                                data-confirm-cta="Remove User">
+                                                Remove
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -948,7 +679,7 @@
                             <div class="text-center py-4 text-secondary">
                                 <i class="bi bi-shield-lock fs-2 d-block mb-2" aria-hidden="true"></i>
                                 <p class="fw-semibold text-dark mb-1">Guest session</p>
-                                <p class="small mb-3">You are browsing in read-only mode. Sign in with an account to add tasks or manage settings.</p>
+                                <p class="small mb-3">Read-only mode. Sign in with an account to manage tasks or join groups.</p>
                                 <a href="{{ url_for('auth.logout') }}" class="btn btn-tm-primary px-4">Sign in with an account</a>
                             </div>
                             {% endif %}
@@ -958,7 +689,7 @@
                         <div class="tm-card p-4 mb-3">
                             <h3 class="h6 fw-bold mb-1">My Role Flare</h3>
                             <p class="small text-secondary mb-3">
-                                Request a role badge displayed next to your name. Editing your flare resets it to <strong>Pending</strong> and hides it publicly until a Manager or Superadmin approves it.
+                                Shown next to your name once approved. Editing resets it to <strong>Pending</strong>.
                             </p>
                             {% if current_user_obj.flare_label %}
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -980,7 +711,7 @@
                             <form action="{{ url_for('flares.request_user_flare') }}" method="POST" class="d-flex flex-wrap gap-2 align-items-end">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="flex-grow-1" style="min-width: 170px;">
-                                    <label for="userFlareLabel" class="form-label small mb-1">Role label (leave blank to clear)</label>
+                                    <label for="userFlareLabel" class="form-label small mb-1">Role label (blank to clear)</label>
                                     <input type="text" id="userFlareLabel" name="flare_label" class="form-control form-control-sm"
                                         value="{{ current_user_obj.flare_label or '' }}" maxlength="32" placeholder="e.g. Frontend Lead">
                                 </div>
@@ -992,7 +723,7 @@
                                         {% endfor %}
                                     </select>
                                 </div>
-                                <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Submit for Approval</button>
+                                <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Submit</button>
                             </form>
                         </div>
                         {% endif %}
@@ -1000,11 +731,11 @@
                         <div class="tm-card p-4">
                             <h3 class="h6 fw-bold mb-2">Security &amp; Workspace Features</h3>
                             <ul class="small text-secondary mb-0 d-flex flex-column gap-1 ps-3">
-                                <li>Self-service Level 1 account signup with owner-scoped edit &amp; delete.</li>
-                                <li>Automatic role resolution on sign-in with read-only Guest access.</li>
-                                <li>Optional task deadlines (exact date/time or countdown presets) with a Nearing Deadline view and urgency badges.</li>
-                                <li>Light &amp; Dark theme switcher saved in your browser.</li>
-                                <li>CSRF token protection, strict Content-Security-Policy, HTTPS-only cookies, and sleep-aware form submission.</li>
+                                <li>Optional deadlines with Nearing Due sorting and color-coded urgency pills.</li>
+                                <li>Private groups (hidden from Guests) with selective sharing to the Public Board.</li>
+                                <li>Manager-verified task completion archived to separate Public &amp; Group History.</li>
+                                <li>Reusable message flares (max 3/task) and L2+-approved user role flares.</li>
+                                <li>CSRF tokens, strict CSP, HTTPS-only cookies, Light/Dark theme toggle, and sleep-aware preflight.</li>
                             </ul>
                         </div>
                     </div>
@@ -1013,7 +744,248 @@
         </div>
     </main>
 
-    <!-- Reusable Accessible Confirmation Modal -->
+    <!-- Edit Task Modal (stows deadline, flares & public-share away from list rows) -->
+    {% if role_level >= 1 %}
+    <div class="modal fade" id="editTaskModal" tabindex="-1" aria-labelledby="editTaskModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="editTaskForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_to" id="editTaskReturnTo" value="">
+                <input type="hidden" name="flares_present" value="1">
+                <input type="hidden" name="is_public_present" id="editTaskIsPublicPresent" value="0">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="editTaskModalTitle">Edit Task</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editTaskText" class="form-label">Description</label>
+                        <textarea id="editTaskText" name="updated_task" class="form-control" rows="3" maxlength="2000" required></textarea>
+                    </div>
+                    <div class="mb-3" data-deadline-group>
+                        <label for="editDeadlineMode" class="form-label">Deadline</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <select id="editDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto" data-deadline-mode>
+                                <option value="keep" selected>Keep current</option>
+                                <option value="none">Clear deadline</option>
+                                <option value="preset">Set countdown</option>
+                                <option value="exact">Set date &amp; time (UTC)</option>
+                            </select>
+                            <select name="deadline_preset" class="form-select form-select-sm w-auto d-none" data-deadline-preset>
+                                <option value="1h">1h</option>
+                                <option value="6h">6h</option>
+                                <option value="24h" selected>24h</option>
+                                <option value="3d">3d</option>
+                                <option value="7d">7d</option>
+                                <option value="custom">Custom…</option>
+                            </select>
+                            <input type="number" name="deadline_custom_hours" class="form-control form-control-sm d-none"
+                                style="max-width: 110px;" min="0.25" max="8760" step="0.25" placeholder="Hours" data-deadline-custom>
+                            <input type="datetime-local" name="deadline_exact" id="editDeadlineExact"
+                                class="form-control form-control-sm w-auto d-none" data-deadline-exact>
+                        </div>
+                    </div>
+                    {% if message_flares %}
+                    <div class="mb-3" data-flare-picker data-max-flares="{{ max_flares_per_task }}" id="editTaskFlaresWrap">
+                        <div class="form-label">Flares <span class="fw-normal text-secondary" data-flare-count>(0/{{ max_flares_per_task }})</span></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for flare in message_flares %}
+                            <label class="tm-flare-check">
+                                <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox" data-edit-flare-cb>
+                                <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="form-check form-switch d-none" id="editTaskPublicWrap">
+                        <input class="form-check-input" type="checkbox" role="switch" id="editTaskIsPublic" name="is_public" value="1">
+                        <label class="form-check-label small fw-semibold" for="editTaskIsPublic">Also show on Public Board</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-tm-primary px-4">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Review Task Completion Modal (L2+) -->
+    <div class="modal fade" id="reviewTaskModal" tabindex="-1" aria-labelledby="reviewTaskModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="reviewTaskForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_to" id="reviewTaskReturnTo" value="">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="reviewTaskModalTitle">Review Completed Task</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-2">Confirm whether this task is complete:</p>
+                    <div class="p-3 rounded-3 mb-3 small fw-medium" style="background: var(--tm-surface-subtle);" id="reviewTaskPreview"></div>
+                    <label for="reviewNoteInput" class="form-label small">Optional reviewer note</label>
+                    <input type="text" id="reviewNoteInput" name="review_note" class="form-control" maxlength="300" placeholder="e.g. Verified and shipped">
+                </div>
+                <div class="modal-footer border-top-0 pt-0 d-flex justify-content-between">
+                    <button type="submit" id="reviewRejectBtn" formaction="" class="btn btn-outline-danger fw-semibold">Reject &amp; Return</button>
+                    <button type="submit" id="reviewApproveBtn" class="btn btn-success fw-semibold px-4">Approve Complete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Create Group Modal (L2+) -->
+    {% if role_level >= 2 %}
+    <div class="modal fade" id="createGroupModal" tabindex="-1" aria-labelledby="createGroupModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form action="{{ url_for('groups.create_group') }}" method="POST" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="createGroupModalTitle">New Group</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="newGroupName" class="form-label">Group name</label>
+                        <input type="text" id="newGroupName" name="name" class="form-control" placeholder="e.g. Backend Team" maxlength="80" required>
+                    </div>
+                    <div class="mb-1">
+                        <label for="newGroupAbout" class="form-label">About (optional)</label>
+                        <textarea id="newGroupAbout" name="about" class="form-control" rows="3" maxlength="500" placeholder="What does this group focus on?"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-tm-primary px-4">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add User Modal (L2+) -->
+    <div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form action="{{ url_for('admin.create_user') }}" method="POST" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="createUserModalTitle">Add Team Member</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="newUsername" class="form-label">Username</label>
+                        <input type="text" id="newUsername" name="username" class="form-control" placeholder="e.g. alex" autocomplete="off" spellcheck="false" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="newUserPassword" class="form-label">Temporary password</label>
+                        <div class="tm-password-wrap">
+                            <input type="password" id="newUserPassword" name="password" class="form-control" placeholder="Enter a password" autocomplete="new-password" required>
+                            <button type="button" class="tm-password-toggle" data-toggle-target="newUserPassword" aria-label="Show password" aria-pressed="false" aria-controls="newUserPassword">
+                                <i class="bi bi-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-1">
+                        <label for="targetLevel" class="form-label">Role</label>
+                        <select id="targetLevel" name="target_level" class="form-select">
+                            <option value="1">Standard User (L1)</option>
+                            {% if role_level == 3 %}
+                            <option value="2">Manager (L2)</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-tm-primary px-4">Create User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Flare Approvals Queue Modal (L2+) -->
+    <div class="modal fade" id="approvalsModal" tabindex="-1" aria-labelledby="approvalsModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h5 fw-bold" id="approvalsModalTitle">Flare Approvals Queue</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0">
+                    {% if pending_flare_users %}
+                    {% for pu in pending_flare_users %}
+                    <div class="p-3 border-bottom d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="tm-avatar" aria-hidden="true">{{ pu.username[:2] }}</span>
+                            <span class="fw-semibold">{{ pu.username }}</span>
+                            <span class="tm-flare-pill tm-flare-{{ pu.flare_color or 'indigo' }} is-user-flare">{{ pu.flare_label }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form action="{{ url_for('flares.approve_user_flare', user_id=pu.id) }}" method="POST" class="d-inline-flex gap-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" maxlength="200" placeholder="Note (opt.)">
+                                <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                            </form>
+                            <form action="{{ url_for('flares.reject_user_flare', user_id=pu.id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="p-4 text-center small text-secondary">No pending user flare requests.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Flares Modal (L2+) -->
+    <div class="modal fade" id="messageFlaresModal" tabindex="-1" aria-labelledby="messageFlaresModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom">
+                    <h2 class="modal-title h5 fw-bold" id="messageFlaresModalTitle">Message Flares</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="{{ url_for('flares.create_message_flare') }}" method="POST" class="d-flex flex-wrap gap-2 mb-3">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="text" name="name" class="form-control form-control-sm flex-grow-1" placeholder="e.g. Urgent, Backend" maxlength="32" required>
+                        <select name="color" class="form-select form-select-sm w-auto">
+                            {% for c in flare_colors %}
+                            <option value="{{ c }}">{{ c|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Add</button>
+                    </form>
+                    {% if message_flares %}
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for flare in message_flares %}
+                        <div class="d-inline-flex align-items-center gap-1 border rounded-3 px-2 py-1" style="border-color: var(--tm-border) !important;">
+                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                            <form action="{{ url_for('flares.delete_message_flare', flare_id=flare.id) }}" method="POST" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-link text-danger p-0 ms-1" aria-label="Delete flare {{ flare.name }}">
+                                    <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="small text-secondary mb-0">No message flares created yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Reusable Confirmation Modal -->
     <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4">
@@ -1021,9 +993,7 @@
                     <h2 class="modal-title h5 fw-bold" id="confirmModalTitle">Confirm action</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
                 </div>
-                <div class="modal-body text-secondary" id="confirmModalBody">
-                    Are you sure you want to continue?
-                </div>
+                <div class="modal-body text-secondary" id="confirmModalBody">Are you sure you want to continue?</div>
                 <div class="modal-footer border-top-0 pt-0">
                     <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
                     <form id="confirmModalForm" method="POST" action="">
@@ -1049,10 +1019,8 @@
                     <p class="small text-secondary mb-3">Set a new password for <strong id="resetPasswordUser"></strong>.</p>
                     <label for="modalNewPassword" class="form-label">New password</label>
                     <div class="tm-password-wrap">
-                        <input type="password" id="modalNewPassword" name="new_password" class="form-control"
-                            placeholder="Enter new password" autocomplete="new-password" required>
-                        <button type="button" class="tm-password-toggle" data-toggle-target="modalNewPassword"
-                            aria-label="Show password" aria-pressed="false" aria-controls="modalNewPassword">
+                        <input type="password" id="modalNewPassword" name="new_password" class="form-control" placeholder="Enter new password" autocomplete="new-password" required>
+                        <button type="button" class="tm-password-toggle" data-toggle-target="modalNewPassword" aria-label="Show password" aria-pressed="false" aria-controls="modalNewPassword">
                             <i class="bi bi-eye" aria-hidden="true"></i>
                         </button>
                     </div>
