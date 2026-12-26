@@ -5,7 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, abort, request, session
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from flask_sqlalchemy import SQLAlchemy
@@ -51,6 +51,25 @@ def _get_or_create_csrf_token():
         token = secrets.token_urlsafe(32)
         session["_csrf_token"] = token
     return token
+
+
+def ensure_schema(engine=None):
+    """Idempotently add newly introduced columns to existing production/local tables."""
+    target_engine = engine if engine is not None else db.engine
+    inspector = inspect(target_engine)
+    tables = set(inspector.get_table_names())
+    dialect = target_engine.dialect.name
+    datetime_sql = "TIMESTAMP" if dialect == "postgresql" else "DATETIME"
+
+    if "todo" in tables:
+        todo_columns = {col["name"] for col in inspector.get_columns("todo")}
+        if "due_at" not in todo_columns:
+            with target_engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE todo ADD COLUMN due_at {datetime_sql}"))
+        todo_indexes = {idx["name"] for idx in inspector.get_indexes("todo")}
+        if "ix_todo_due_at" not in todo_indexes:
+            with target_engine.begin() as conn:
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_due_at ON todo (due_at)"))
 
 
 def create_app(test_config=None):
@@ -132,6 +151,7 @@ def create_app(test_config=None):
         from app.models import Todo, User
 
         db.create_all()
+        ensure_schema()
         if not flask_app.testing:
             from seed import seed_database
 
