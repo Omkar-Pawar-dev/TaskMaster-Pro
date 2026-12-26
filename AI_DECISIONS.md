@@ -46,3 +46,8 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Remove the mandatory role dropdown from `/login` and resolve `user.role_level` directly from the database (while retaining dedicated `role=0` Guest access and supporting optional legacy `role` POST values).
 - Remove hardcoded credential hints from `login.html` and always render categorized flash alerts (`error`, `success`, `info`) with proper ARIA live roles.
 - Replace inline browser `confirm()` dialogs and broken nested `<form>` tags in `index.html` with sibling forms and reusable Bootstrap confirmation / password-reset modals backed by a shared `app/static/css/app.css` token stylesheet.
+
+## 2026-12-26 — Self-service L1 accounts & owner-scoped task CRUD
+
+- Expose `POST /register` from the `/login` **Create Account** tab, hardcoding `role_level = 1` server-side so visitors cannot self-escalate privileges.
+- Scope Level 1 edit/delete permissions via `_can_manage_task(task)` in `app/routes/tasks.py` (`task.user_id == session["user_id"]`), keeping other users' tasks read-only in both API and UI.

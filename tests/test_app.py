@@ -162,6 +162,90 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/")
 
+    def test_self_service_register_creates_l1_user_and_ignores_role_escalation(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "username": "  newbie  ",
+                "password": "my-password",
+                "confirm_password": "my-password",
+                "role_level": "3",  # must be ignored
+            },
+            follow_redirects=False,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["username"], "newbie")
+            self.assertEqual(session["role_level"], 1)
+        with self.app.app_context():
+            user = User.query.filter_by(username="newbie").one()
+            self.assertEqual(user.role_level, 1)
+
+    def test_register_rejects_duplicate_username_and_mismatched_passwords(self):
+        with self.app.app_context():
+            existing = User(username="taken", role_level=1)
+            existing.set_password("secret")
+            db.session.add(existing)
+            db.session.commit()
+
+        dup = self.client.post(
+            "/register",
+            data={"username": "taken", "password": "pw", "confirm_password": "pw"},
+        )
+        self.assertEqual(dup.status_code, 409)
+        self.assertIn("already taken", dup.get_data(as_text=True))
+
+        mismatch = self.client.post(
+            "/register",
+            data={"username": "fresh", "password": "pw1", "confirm_password": "pw2"},
+        )
+        self.assertEqual(mismatch.status_code, 400)
+        self.assertIn("Passwords do not match", mismatch.get_data(as_text=True))
+
+    def test_l1_user_can_edit_and_delete_own_task_only(self):
+        with self.app.app_context():
+            alice = User(username="alice", role_level=1)
+            alice.set_password("a-pass")
+            bob = User(username="bob", role_level=1)
+            bob.set_password("b-pass")
+            db.session.add_all([alice, bob])
+            db.session.commit()
+
+            alice_task = Todo(task="Alice task", user_id=alice.id)
+            bob_task = Todo(task="Bob task", user_id=bob.id)
+            db.session.add_all([alice_task, bob_task])
+            db.session.commit()
+            alice_id = alice.id
+            alice_task_id = alice_task.id
+            bob_task_id = bob_task.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = alice_id
+            session["role_level"] = 1
+            session["username"] = "alice"
+
+        # Dashboard shows edit form for own task only
+        dashboard = self.client.get("/").get_data(as_text=True)
+        self.assertIn(f"/edit/{alice_task_id}", dashboard)
+        self.assertNotIn(f"/edit/{bob_task_id}", dashboard)
+        self.assertIn("Bob task", dashboard)
+
+        # Cannot edit or delete Bob's task
+        self.client.post(f"/edit/{bob_task_id}", data={"updated_task": "Hacked"})
+        self.client.post(f"/delete/{bob_task_id}")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, bob_task_id).task, "Bob task")
+
+        # Can edit and delete own task
+        self.client.post(f"/edit/{alice_task_id}", data={"updated_task": "Alice updated"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, alice_task_id).task, "Alice updated")
+
+        self.client.post(f"/delete/{alice_task_id}")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Todo, alice_task_id))
+
 
 if __name__ == "__main__":
     unittest.main()

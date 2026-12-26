@@ -62,8 +62,32 @@
                 <span class="fs-5">TaskMaster Pro</span>
             </div>
 
-            <h2 class="h4 fw-bold mb-1" id="signin-heading">Sign in to your workspace</h2>
-            <p class="text-secondary small mb-4">Enter your account credentials to continue.</p>
+            <h2 class="h4 fw-bold mb-1" id="auth-heading">
+                {% if auth_mode == 'register' %}Create your L1 account{% else %}Sign in to your workspace{% endif %}
+            </h2>
+            <p class="text-secondary small mb-3" id="auth-subheading">
+                {% if auth_mode == 'register' %}Sign up for free Standard (L1) access to create and manage your own tasks.{% else %}Enter your account credentials or create a new Level 1 account.{% endif %}
+            </p>
+
+            <!-- Sign In / Create Account Switcher -->
+            <ul class="nav tm-nav-tabs nav-fill mb-4" id="authTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link w-100 justify-content-center {% if auth_mode != 'register' %}active{% endif %}"
+                        id="signin-tab" data-bs-toggle="pill" data-bs-target="#signin-pane"
+                        type="button" role="tab" aria-controls="signin-pane"
+                        aria-selected="{{ 'false' if auth_mode == 'register' else 'true' }}">
+                        Sign In
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link w-100 justify-content-center {% if auth_mode == 'register' %}active{% endif %}"
+                        id="register-tab" data-bs-toggle="pill" data-bs-target="#register-pane"
+                        type="button" role="tab" aria-controls="register-pane"
+                        aria-selected="{{ 'true' if auth_mode == 'register' else 'false' }}">
+                        Create Account
+                    </button>
+                </li>
+            </ul>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -83,39 +107,97 @@
 
             <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
 
-            <form method="POST" action="{{ url_for('auth.login') }}" aria-labelledby="signin-heading">
-                <div class="mb-3">
-                    <label for="username" class="form-label">Username</label>
-                    <input type="text" id="username" name="username" class="form-control"
-                        value="{{ last_username or '' }}"
-                        placeholder="Enter your username"
-                        autocomplete="username"
-                        spellcheck="false"
-                        autocorrect="off"
-                        autocapitalize="none"
-                        enterkeyhint="next"
-                        required>
-                </div>
+            <div class="tab-content" id="authTabsContent">
+                <!-- Sign In Form -->
+                <div class="tab-pane fade {% if auth_mode != 'register' %}show active{% endif %}" id="signin-pane" role="tabpanel" aria-labelledby="signin-tab">
+                    <form method="POST" action="{{ url_for('auth.login') }}" aria-label="Sign in form">
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Username</label>
+                            <input type="text" id="username" name="username" class="form-control"
+                                value="{{ last_username or '' }}"
+                                placeholder="Enter your username"
+                                autocomplete="username"
+                                spellcheck="false"
+                                autocorrect="off"
+                                autocapitalize="none"
+                                enterkeyhint="next"
+                                required>
+                        </div>
 
-                <div class="mb-4">
-                    <label for="password" class="form-label">Password</label>
-                    <div class="tm-password-wrap">
-                        <input type="password" id="password" name="password" class="form-control"
-                            placeholder="Enter your password"
-                            autocomplete="current-password"
-                            enterkeyhint="done"
-                            required>
-                        <button type="button" class="tm-password-toggle" id="toggleLoginPassword"
-                            aria-label="Show password" aria-pressed="false" aria-controls="password">
-                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        <div class="mb-4">
+                            <label for="password" class="form-label">Password</label>
+                            <div class="tm-password-wrap">
+                                <input type="password" id="password" name="password" class="form-control"
+                                    placeholder="Enter your password"
+                                    autocomplete="current-password"
+                                    enterkeyhint="done"
+                                    required>
+                                <button type="button" class="tm-password-toggle" data-toggle-target="password"
+                                    aria-label="Show password" aria-pressed="false" aria-controls="password">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-tm-primary w-100">
+                            Sign In
                         </button>
-                    </div>
+                    </form>
                 </div>
 
-                <button type="submit" class="btn btn-tm-primary w-100">
-                    Sign In
-                </button>
-            </form>
+                <!-- Create Level 1 Account Form -->
+                <div class="tab-pane fade {% if auth_mode == 'register' %}show active{% endif %}" id="register-pane" role="tabpanel" aria-labelledby="register-tab">
+                    <form method="POST" action="{{ url_for('auth.register') }}" aria-label="Create Level 1 account form">
+                        <div class="mb-3">
+                            <label for="regUsername" class="form-label">Choose a username</label>
+                            <input type="text" id="regUsername" name="username" class="form-control"
+                                value="{{ register_username or '' }}"
+                                placeholder="e.g. alex"
+                                autocomplete="username"
+                                spellcheck="false"
+                                autocorrect="off"
+                                autocapitalize="none"
+                                enterkeyhint="next"
+                                required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="regPassword" class="form-label">Password</label>
+                            <div class="tm-password-wrap">
+                                <input type="password" id="regPassword" name="password" class="form-control"
+                                    placeholder="Create a password"
+                                    autocomplete="new-password"
+                                    enterkeyhint="next"
+                                    required>
+                                <button type="button" class="tm-password-toggle" data-toggle-target="regPassword"
+                                    aria-label="Show password" aria-pressed="false" aria-controls="regPassword">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="regConfirmPassword" class="form-label">Confirm password</label>
+                            <div class="tm-password-wrap">
+                                <input type="password" id="regConfirmPassword" name="confirm_password" class="form-control"
+                                    placeholder="Re-enter your password"
+                                    autocomplete="new-password"
+                                    enterkeyhint="done"
+                                    required>
+                                <button type="button" class="tm-password-toggle" data-toggle-target="regConfirmPassword"
+                                    aria-label="Show password" aria-pressed="false" aria-controls="regConfirmPassword">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="small mb-3 d-none" id="regPasswordMatchMsg" role="status" aria-live="polite"></p>
+
+                        <button type="submit" class="btn btn-tm-primary w-100 mt-1">
+                            Create Level 1 Account
+                        </button>
+                    </form>
+                </div>
+            </div>
 
             <div class="tm-divider">OR</div>
 
@@ -134,8 +216,8 @@
                 </summary>
                 <ul class="list-unstyled mt-2 mb-0 d-flex flex-column gap-1 small">
                     <li><strong>Guest (L0):</strong> View active tasks only.</li>
-                    <li><strong>User (L1):</strong> Add tasks and update own password.</li>
-                    <li><strong>Manager (L2):</strong> Edit/delete tasks and manage L1 users.</li>
+                    <li><strong>User (L1):</strong> Add, edit, and delete your own tasks; view everyone else's tasks.</li>
+                    <li><strong>Manager (L2):</strong> Edit/delete any task and manage L1 users.</li>
                     <li><strong>Superadmin (L3):</strong> Full workspace and password reset access.</li>
                 </ul>
                 <p class="mt-2 mb-0 small text-secondary">Forgot your password? Ask a Superadmin to reset it.</p>
@@ -146,20 +228,57 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         (() => {
-            const toggle = document.getElementById("toggleLoginPassword");
-            const input = document.getElementById("password");
-            if (!toggle || !input) return;
-            toggle.addEventListener("click", () => {
-                const show = input.type === "password";
-                input.type = show ? "text" : "password";
-                toggle.setAttribute("aria-pressed", String(show));
-                toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
-                const icon = toggle.querySelector("i");
-                if (icon) {
-                    icon.classList.toggle("bi-eye", !show);
-                    icon.classList.toggle("bi-eye-slash", show);
-                }
+            // Update heading copy when switching Sign In / Create Account tabs
+            const heading = document.getElementById("auth-heading");
+            const subheading = document.getElementById("auth-subheading");
+            const signinTab = document.getElementById("signin-tab");
+            const registerTab = document.getElementById("register-tab");
+            if (heading && subheading && signinTab && registerTab) {
+                signinTab.addEventListener("shown.bs.tab", () => {
+                    heading.textContent = "Sign in to your workspace";
+                    subheading.textContent = "Enter your account credentials or create a new Level 1 account.";
+                });
+                registerTab.addEventListener("shown.bs.tab", () => {
+                    heading.textContent = "Create your L1 account";
+                    subheading.textContent = "Sign up for free Standard (L1) access to create and manage your own tasks.";
+                });
+            }
+
+            // Reusable password visibility toggles
+            document.querySelectorAll("[data-toggle-target]").forEach((toggle) => {
+                toggle.addEventListener("click", () => {
+                    const input = document.getElementById(toggle.dataset.toggleTarget);
+                    if (!input) return;
+                    const show = input.type === "password";
+                    input.type = show ? "text" : "password";
+                    toggle.setAttribute("aria-pressed", String(show));
+                    toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+                    const icon = toggle.querySelector("i");
+                    if (icon) {
+                        icon.classList.toggle("bi-eye", !show);
+                        icon.classList.toggle("bi-eye-slash", show);
+                    }
+                });
             });
+
+            // Live password match hint on registration form
+            const pw = document.getElementById("regPassword");
+            const confirm = document.getElementById("regConfirmPassword");
+            const msg = document.getElementById("regPasswordMatchMsg");
+            if (pw && confirm && msg) {
+                const checkMatch = () => {
+                    if (!confirm.value) {
+                        msg.classList.add("d-none");
+                        return;
+                    }
+                    const match = pw.value === confirm.value;
+                    msg.classList.remove("d-none", "text-success", "text-danger");
+                    msg.classList.add(match ? "text-success" : "text-danger");
+                    msg.textContent = match ? "Passwords match." : "Passwords do not match yet.";
+                };
+                confirm.addEventListener("input", checkMatch);
+                pw.addEventListener("input", checkMatch);
+            }
         })();
     </script>
     <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
