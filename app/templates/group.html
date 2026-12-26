@@ -208,6 +208,16 @@
                                             {% for flare in task.flares %}
                                             <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                             {% endfor %}
+                                            {% if task.status == 'pending_approval' %}
+                                            <span class="badge text-bg-warning">
+                                                <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
+                                                {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
+                                            </span>
+                                            {% elif task.review_note %}
+                                            <span class="badge text-bg-light border text-secondary">
+                                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
+                                            </span>
+                                            {% endif %}
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
                                             <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" data-deadline-mode>
@@ -239,13 +249,32 @@
                                     <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">Save</button>
                                 </div>
                             </form>
-                            <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST" class="flex-shrink-0">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="return_to" value="group">
-                                <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" aria-label="Delete task {{ task.id }}">
-                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                </button>
-                            </form>
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                                {% if task.status == 'active' %}
+                                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="return_to" value="group">
+                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold" title="Mark complete (requires group creator L2 / L3 confirmation)">
+                                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                                {% elif task.status == 'pending_approval' and item.can_approve %}
+                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="return_to" value="group">
+                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 110px;" maxlength="300" placeholder="Note">
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                                </form>
+                                {% endif %}
+                                <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST" class="flex-shrink-0">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="return_to" value="group">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" aria-label="Delete task {{ task.id }}">
+                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                    </button>
+                                </form>
+                            </div>
                             {% else %}
                             <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
                                 <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
@@ -269,8 +298,37 @@
                                         {% for flare in task.flares %}
                                         <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                         {% endfor %}
+                                        {% if task.status == 'pending_approval' %}
+                                        <span class="badge text-bg-warning">
+                                            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
+                                            {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
+                                        </span>
+                                        {% elif task.review_note %}
+                                        <span class="badge text-bg-light border text-secondary">
+                                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
+                                        </span>
+                                        {% endif %}
                                     </div>
                                 </div>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                                {% if task.status == 'active' %}
+                                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="return_to" value="group">
+                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">
+                                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Mark Complete
+                                    </button>
+                                </form>
+                                {% elif task.status == 'pending_approval' and item.can_approve %}
+                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="return_to" value="group">
+                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 110px;" maxlength="300" placeholder="Note">
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                                </form>
+                                {% endif %}
                             </div>
                             {% endif %}
                         </div>

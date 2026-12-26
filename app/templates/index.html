@@ -46,6 +46,12 @@
                         </button>
                     </li>
                     {% endif %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="history-tab" data-bs-toggle="pill"
+                            data-bs-target="#history" type="button" role="tab" aria-controls="history" aria-selected="false">
+                            <i class="bi bi-archive" aria-hidden="true"></i> History
+                        </button>
+                    </li>
                     {% if role_level >= 2 %}
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="admin-tab" data-bs-toggle="pill"
@@ -110,6 +116,9 @@
                     {% endif %}
                 </button>
                 {% endif %}
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="history-tab">
+                    <i class="bi bi-archive me-2" aria-hidden="true"></i> History
+                </button>
                 {% if role_level >= 2 %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="admin-tab">
                     <i class="bi bi-people me-2" aria-hidden="true"></i> Users
@@ -304,6 +313,16 @@
                                             {% for flare in task.flares %}
                                             <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                             {% endfor %}
+                                            {% if task.status == 'pending_approval' %}
+                                            <span class="badge text-bg-warning">
+                                                <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
+                                                {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
+                                            </span>
+                                            {% elif task.review_note %}
+                                            <span class="badge text-bg-light border text-secondary">
+                                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
+                                            </span>
+                                            {% endif %}
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
                                             <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" aria-label="Update deadline for task {{ task.id }}" data-deadline-mode>
@@ -350,18 +369,36 @@
                                     </button>
                                 </div>
                             </form>
-                            <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST"
-                                class="flex-shrink-0" aria-label="Delete task {{ task.id }}">
-                                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
-                                    data-bs-toggle="modal" data-bs-target="#confirmModal"
-                                    data-confirm-title="Delete task?"
-                                    data-confirm-body="This will permanently remove this task for everyone on the board."
-                                    data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
-                                    data-confirm-cta="Delete Task">
-                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                    <span class="visually-hidden">Delete task</span>
-                                </button>
-                            </form>
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                                {% if task.status == 'active' and role_level >= 1 %}
+                                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold" title="Mark complete (requires L2+ confirmation)">
+                                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                        <span class="d-none d-lg-inline ms-1">Complete</span>
+                                    </button>
+                                </form>
+                                {% elif task.status == 'pending_approval' and item.can_approve %}
+                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 130px;" maxlength="300" placeholder="Note (opt.)" aria-label="Review note for task {{ task.id }}">
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                                </form>
+                                {% endif %}
+                                <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST"
+                                    class="flex-shrink-0" aria-label="Delete task {{ task.id }}">
+                                    <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
+                                        data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                        data-confirm-title="Delete task?"
+                                        data-confirm-body="This will permanently remove this task for everyone on the board."
+                                        data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
+                                        data-confirm-cta="Delete Task">
+                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                        <span class="visually-hidden">Delete task</span>
+                                    </button>
+                                </form>
+                            </div>
                             {% else %}
                             <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
                                 <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
@@ -392,9 +429,38 @@
                                         {% for flare in task.flares %}
                                         <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                         {% endfor %}
+                                        {% if task.status == 'pending_approval' %}
+                                        <span class="badge text-bg-warning">
+                                            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Awaiting approval
+                                            {% if task.completion_requester %}({{ task.completion_requester.username }}){% endif %}
+                                        </span>
+                                        {% elif task.review_note %}
+                                        <span class="badge text-bg-light border text-secondary">
+                                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Returned: {{ task.review_note }}
+                                        </span>
+                                        {% endif %}
                                     </div>
                                 </div>
                             </div>
+                            {% if role_level >= 1 %}
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                                {% if task.status == 'active' %}
+                                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success fw-semibold">
+                                        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Mark Complete
+                                    </button>
+                                </form>
+                                {% elif task.status == 'pending_approval' and item.can_approve %}
+                                <form action="{{ url_for('tasks.approve_complete', task_id=task.id) }}" method="POST" class="d-inline-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="review_note" class="form-control form-control-sm tm-inline-select" style="max-width: 130px;" maxlength="300" placeholder="Note (opt.)" aria-label="Review note for task {{ task.id }}">
+                                    <button type="submit" class="btn btn-sm btn-success fw-semibold">Approve</button>
+                                    <button type="submit" formaction="{{ url_for('tasks.reject_complete', task_id=task.id) }}" class="btn btn-sm btn-outline-danger fw-semibold">Reject</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            {% endif %}
                             {% endif %}
                         </div>
                         {% endfor %}
@@ -506,6 +572,136 @@
                 </div>
             </section>
             {% endif %}
+
+            <!-- HISTORY / COMPLETED TASKS STASH TAB -->
+            <section class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
+                <div class="tm-card overflow-hidden">
+                    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div>
+                            <h2 class="h5 fw-bold mb-0">Completed Task History</h2>
+                            <p class="small text-secondary mb-0">Confirmed completed tasks are archived here, keeping Public and Group history separated.</p>
+                        </div>
+                        <ul class="nav tm-nav-tabs" id="historyFilterTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="history-public-tab" data-bs-toggle="pill"
+                                    data-bs-target="#history-public" type="button" role="tab" aria-controls="history-public" aria-selected="true">
+                                    Public ({{ public_history|length }})
+                                </button>
+                            </li>
+                            {% if role_level >= 1 %}
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="history-group-tab" data-bs-toggle="pill"
+                                    data-bs-target="#history-group" type="button" role="tab" aria-controls="history-group" aria-selected="false">
+                                    Groups ({{ group_history|length }})
+                                </button>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+
+                    <div class="tab-content" id="historyTabsContent">
+                        <!-- Public History -->
+                        <div class="tab-pane fade show active" id="history-public" role="tabpanel" aria-labelledby="history-public-tab">
+                            {% if public_history %}
+                            {% for task in public_history %}
+                            <div class="tm-task-row">
+                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
+                                        <div class="tm-task-meta">
+                                            <span class="badge text-bg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Completed</span>
+                                            <span class="fw-medium">{{ task.creator.username }}</span>
+                                            {% if task.creator.has_approved_flare %}
+                                            <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
+                                            </span>
+                                            {% endif %}
+                                            {% if task.completion_requester %}
+                                            <span>· Requested by {{ task.completion_requester.username }}</span>
+                                            {% endif %}
+                                            {% if task.completed_by_user %}
+                                            <span>· Approved by {{ task.completed_by_user.username }}</span>
+                                            {% endif %}
+                                            {% if task.completed_at %}
+                                            <span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }} UTC</span>
+                                            {% endif %}
+                                            {% if task.due_at %}
+                                            <span class="badge text-bg-light border text-secondary">Due {{ task.due_at.strftime('%d %b, %H:%M') }} UTC</span>
+                                            {% endif %}
+                                            {% for flare in task.flares %}
+                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                        {% if task.review_note %}
+                                        <div class="small text-secondary ps-2 mt-1">Reviewer note: {{ task.review_note }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <div class="tm-empty-state">
+                                <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-archive"></i></div>
+                                <h3 class="h6 fw-bold text-dark mb-1">No completed public tasks yet</h3>
+                                <p class="small mb-0">Once a Manager or Superadmin confirms a completed task, it will be archived here.</p>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Group History (L1+) -->
+                        {% if role_level >= 1 %}
+                        <div class="tab-pane fade" id="history-group" role="tabpanel" aria-labelledby="history-group-tab">
+                            {% if group_history %}
+                            {% for task in group_history %}
+                            <div class="tm-task-row">
+                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
+                                        <div class="tm-task-meta">
+                                            <span class="badge text-bg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Completed</span>
+                                            {% if task.group %}
+                                            <span class="badge text-bg-light border text-secondary">
+                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
+                                            </span>
+                                            {% endif %}
+                                            {% if task.is_public %}
+                                            <span class="badge text-bg-info">Shared publicly</span>
+                                            {% endif %}
+                                            <span class="fw-medium">{{ task.creator.username }}</span>
+                                            {% if task.completion_requester %}
+                                            <span>· Requested by {{ task.completion_requester.username }}</span>
+                                            {% endif %}
+                                            {% if task.completed_by_user %}
+                                            <span>· Approved by {{ task.completed_by_user.username }}</span>
+                                            {% endif %}
+                                            {% if task.completed_at %}
+                                            <span>· {{ task.completed_at.strftime('%d %b %Y, %H:%M') }} UTC</span>
+                                            {% endif %}
+                                            {% for flare in task.flares %}
+                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                        {% if task.review_note %}
+                                        <div class="small text-secondary ps-2 mt-1">Reviewer note: {{ task.review_note }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            {% else %}
+                            <div class="tm-empty-state">
+                                <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
+                                <h3 class="h6 fw-bold text-dark mb-1">No completed group tasks yet</h3>
+                                <p class="small mb-0">Completed tasks from your groups stay archived here, separate from Public History.</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
 
             <!-- USERS TAB (Level 2+) -->
             {% if role_level >= 2 %}
