@@ -111,6 +111,7 @@
                 <!-- Sign In Form -->
                 <div class="tab-pane fade {% if auth_mode != 'register' %}show active{% endif %}" id="signin-pane" role="tabpanel" aria-labelledby="signin-tab">
                     <form method="POST" action="{{ url_for('auth.login') }}" aria-label="Sign in form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="username" class="form-label">Username</label>
                             <input type="text" id="username" name="username" class="form-control"
@@ -148,6 +149,7 @@
                 <!-- Create Level 1 Account Form -->
                 <div class="tab-pane fade {% if auth_mode == 'register' %}show active{% endif %}" id="register-pane" role="tabpanel" aria-labelledby="register-tab">
                     <form method="POST" action="{{ url_for('auth.register') }}" aria-label="Create Level 1 account form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label for="regUsername" class="form-label">Choose a username</label>
                             <input type="text" id="regUsername" name="username" class="form-control"
@@ -202,6 +204,7 @@
             <div class="tm-divider">OR</div>
 
             <form method="POST" action="{{ url_for('auth.login') }}" aria-label="Guest access">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="role" value="0">
                 <button type="submit" class="btn btn-tm-secondary w-100 d-inline-flex align-items-center justify-content-center gap-2">
                     <i class="bi bi-eye" aria-hidden="true"></i>
@@ -226,61 +229,7 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        (() => {
-            // Update heading copy when switching Sign In / Create Account tabs
-            const heading = document.getElementById("auth-heading");
-            const subheading = document.getElementById("auth-subheading");
-            const signinTab = document.getElementById("signin-tab");
-            const registerTab = document.getElementById("register-tab");
-            if (heading && subheading && signinTab && registerTab) {
-                signinTab.addEventListener("shown.bs.tab", () => {
-                    heading.textContent = "Sign in to your workspace";
-                    subheading.textContent = "Enter your account credentials or create a new Level 1 account.";
-                });
-                registerTab.addEventListener("shown.bs.tab", () => {
-                    heading.textContent = "Create your L1 account";
-                    subheading.textContent = "Sign up for free Standard (L1) access to create and manage your own tasks.";
-                });
-            }
-
-            // Reusable password visibility toggles
-            document.querySelectorAll("[data-toggle-target]").forEach((toggle) => {
-                toggle.addEventListener("click", () => {
-                    const input = document.getElementById(toggle.dataset.toggleTarget);
-                    if (!input) return;
-                    const show = input.type === "password";
-                    input.type = show ? "text" : "password";
-                    toggle.setAttribute("aria-pressed", String(show));
-                    toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
-                    const icon = toggle.querySelector("i");
-                    if (icon) {
-                        icon.classList.toggle("bi-eye", !show);
-                        icon.classList.toggle("bi-eye-slash", show);
-                    }
-                });
-            });
-
-            // Live password match hint on registration form
-            const pw = document.getElementById("regPassword");
-            const confirm = document.getElementById("regConfirmPassword");
-            const msg = document.getElementById("regPasswordMatchMsg");
-            if (pw && confirm && msg) {
-                const checkMatch = () => {
-                    if (!confirm.value) {
-                        msg.classList.add("d-none");
-                        return;
-                    }
-                    const match = pw.value === confirm.value;
-                    msg.classList.remove("d-none", "text-success", "text-danger");
-                    msg.classList.add(match ? "text-success" : "text-danger");
-                    msg.textContent = match ? "Passwords match." : "Passwords do not match yet.";
-                };
-                confirm.addEventListener("input", checkMatch);
-                pw.addEventListener("input", checkMatch);
-            }
-        })();
-    </script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>
 

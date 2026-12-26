@@ -55,14 +55,17 @@ def index():
 @tasks_bp.route('/add', methods=['POST'])
 @requires_level(1)
 def add_task():
-    task_content = (request.form.get('new_task') or '').strip()
-    if task_content:
-        new_task = Todo(task=task_content, user_id=session.get('user_id'))
-        db.session.add(new_task)
-        db.session.commit()
-        flash("Task added.", "success")
-    else:
+    task_content = (request.form.get('new_task') or '').replace('\x00', '').strip()
+    if not task_content:
         flash("Please enter a task description.", "error")
+        return redirect(url_for('tasks.index'))
+    if len(task_content) > 2000:
+        flash("Task description must be 2000 characters or fewer.", "error")
+        return redirect(url_for('tasks.index'))
+    new_task = Todo(task=task_content, user_id=session.get('user_id'))
+    db.session.add(new_task)
+    db.session.commit()
+    flash("Task added.", "success")
     return redirect(url_for('tasks.index'))
 
 
@@ -81,13 +84,16 @@ def edit_task(task_id):
         flash("Unauthorized: you can only edit your own tasks.", "error")
         return redirect(url_for('tasks.index'))
 
-    new_content = (request.form.get('updated_task') or '').strip()
-    if new_content:
-        task_to_edit.task = new_content
-        db.session.commit()
-        flash("Task updated.", "success")
-    else:
+    new_content = (request.form.get('updated_task') or '').replace('\x00', '').strip()
+    if not new_content:
         flash("Task description cannot be empty.", "error")
+        return redirect(url_for('tasks.index'))
+    if len(new_content) > 2000:
+        flash("Task description must be 2000 characters or fewer.", "error")
+        return redirect(url_for('tasks.index'))
+    task_to_edit.task = new_content
+    db.session.commit()
+    flash("Task updated.", "success")
     return redirect(url_for('tasks.index'))
 
 

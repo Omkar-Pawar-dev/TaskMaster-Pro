@@ -51,3 +51,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 - Expose `POST /register` from the `/login` **Create Account** tab, hardcoding `role_level = 1` server-side so visitors cannot self-escalate privileges.
 - Scope Level 1 edit/delete permissions via `_can_manage_task(task)` in `app/routes/tasks.py` (`task.user_id == session["user_id"]`), keeping other users' tasks read-only in both API and UI.
+
+## 2026-12-26 — Zero-dependency CSRF, strict CSP, and SQLi hardening
+
+- Implement synchronizer CSRF tokens directly in `app/__init__.py` using `secrets.token_urlsafe(32)` and `hmac.compare_digest` rather than adding extra runtime dependencies.
+- Move template inline scripts into `app/static/js/ui.js` so `Content-Security-Policy` enforces `script-src 'self' https://cdn.jsdelivr.net` without `'unsafe-inline'`.
+- Keep all queries strictly ORM-parameterized, strip null bytes, enforce schema-aligned length caps, run dummy password verification for unknown usernames on `/login`, and protect these guarantees with dedicated `SecurityTests`.

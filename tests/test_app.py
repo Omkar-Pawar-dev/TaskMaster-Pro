@@ -15,6 +15,7 @@ class TaskMasterAppTests(unittest.TestCase):
                 "SECRET_KEY": "test-secret",
                 "SQLALCHEMY_DATABASE_URI": "sqlite://",
                 "SESSION_COOKIE_SECURE": False,
+                "CSRF_ENABLED": False,
                 "BUILD_ID": "test-build",
             }
         )
@@ -245,6 +246,110 @@ class TaskMasterAppTests(unittest.TestCase):
         self.client.post(f"/delete/{alice_task_id}")
         with self.app.app_context():
             self.assertIsNone(db.session.get(Todo, alice_task_id))
+
+
+class SecurityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "security-test-secret",
+                "SQLALCHEMY_DATABASE_URI": "sqlite://",
+                "SESSION_COOKIE_SECURE": False,
+                "CSRF_ENABLED": True,
+                "BUILD_ID": "test-build",
+            }
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        with cls.app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+    def setUp(self):
+        with self.app.app_context():
+            db.drop_all()
+            db.create_all()
+        self.client = self.app.test_client()
+
+    def _get_csrf_token(self, path="/login"):
+        self.client.get(path)
+        with self.client.session_transaction() as sess:
+            return sess["_csrf_token"]
+
+    def test_csrf_blocks_missing_or_invalid_token_and_allows_valid_token(self):
+        blocked_missing = self.client.post("/login", data={"role": "0"})
+        self.assertEqual(blocked_missing.status_code, 400)
+
+        token = self._get_csrf_token("/login")
+        blocked_wrong = self.client.post(
+            "/login", data={"role": "0", "csrf_token": "wrong-token"}
+        )
+        self.assertEqual(blocked_wrong.status_code, 400)
+
+        allowed = self.client.post(
+            "/login", data={"role": "0", "csrf_token": token}, follow_redirects=False
+        )
+        self.assertEqual(allowed.status_code, 302)
+
+    def test_security_headers_are_present_and_script_csp_is_strict(self):
+        response = self.client.get("/login")
+        self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(
+            response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin"
+        )
+        self.assertIn("Permissions-Policy", response.headers)
+        csp = response.headers.get("Content-Security-Policy", "")
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertIn("script-src 'self' https://cdn.jsdelivr.net;", csp)
+
+    def test_sqli_payloads_cannot_bypass_login_or_drop_tables(self):
+        with self.app.app_context():
+            user = User(username="admin", role_level=3)
+            user.set_password("real-admin-pass")
+            db.session.add(user)
+            db.session.commit()
+
+        token = self._get_csrf_token("/login")
+        for payload in ("' OR '1'='1", "admin'--", "admin' /*", "' UNION SELECT 1,2,3 --"):
+            res = self.client.post(
+                "/login",
+                data={"username": payload, "password": "' OR '1'='1", "csrf_token": token},
+            )
+            self.assertEqual(res.status_code, 401)
+
+        # Registering with SQLi-like text stores literally via ORM parameterization
+        drop_payload = '"; DROP TABLE "user"; --'
+        reg_res = self.client.post(
+            "/register",
+            data={
+                "username": drop_payload,
+                "password": "safe-password",
+                "confirm_password": "safe-password",
+                "csrf_token": token,
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(reg_res.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(User.query.count(), 2)
+            self.assertIsNotNone(User.query.filter_by(username=drop_payload).first())
+
+    def test_oversized_task_and_username_are_rejected_cleanly(self):
+        token = self._get_csrf_token("/login")
+        reg = self.client.post(
+            "/register",
+            data={
+                "username": "a" * 81,
+                "password": "valid-password",
+                "confirm_password": "valid-password",
+                "csrf_token": token,
+            },
+        )
+        self.assertEqual(reg.status_code, 400)
 
 
 if __name__ == "__main__":

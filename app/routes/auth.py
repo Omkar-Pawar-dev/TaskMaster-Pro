@@ -1,8 +1,17 @@
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
+from werkzeug.security import check_password_hash, generate_password_hash
 from app.models import User
 from app import db
 
 auth_bp = Blueprint('auth', __name__)
+MAX_USERNAME_LENGTH = 80
+MAX_PASSWORD_LENGTH = 256
+# Constant dummy hash for timing-safe verification when a username does not exist.
+_DUMMY_PASSWORD_HASH = generate_password_hash("dummy-timing-equalization-password")
+
+
+def _clean_text(value):
+    return (value or '').replace('\x00', '').strip()
 
 
 def _parse_role(role_raw):
@@ -35,16 +44,22 @@ def login():
 
     # Standard credential sign-in: resolve role automatically from the database
     # (while honoring an optional explicit role field if supplied by legacy clients).
-    username = (request.form.get('username') or '').strip()
-    password = request.form.get('password') or ''
+    username = _clean_text(request.form.get('username'))
+    password = (request.form.get('password') or '').replace('\x00', '')
 
     if not username or not password:
         flash("Please enter both your username and password.", "error")
         return render_template('login.html', last_username=username), 400
 
+    if len(username) > MAX_USERNAME_LENGTH or len(password) > MAX_PASSWORD_LENGTH:
+        flash("Invalid username or password. Please check your credentials and try again.", "error")
+        return render_template('login.html', last_username=username[:MAX_USERNAME_LENGTH]), 401
+
     user = User.query.filter_by(username=username).first()
-    if user and user.check_password(password) and (role is None or user.role_level == role):
+    password_ok = check_password_hash(user.password_hash, password) if user else check_password_hash(_DUMMY_PASSWORD_HASH, password)
+    if user and password_ok and (role is None or user.role_level == role):
         session.clear()
+        session.permanent = True
         session['user_id'] = user.id
         session['role_level'] = user.role_level
         session['username'] = user.username
@@ -56,12 +71,20 @@ def login():
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
-    username = (request.form.get('username') or '').strip()
-    password = request.form.get('password') or ''
-    confirm_password = request.form.get('confirm_password') or ''
+    username = _clean_text(request.form.get('username'))
+    password = (request.form.get('password') or '').replace('\x00', '')
+    confirm_password = (request.form.get('confirm_password') or '').replace('\x00', '')
 
     if not username or not password.strip():
         flash("Username and password are required to create an account.", "error")
+        return render_template('login.html', auth_mode='register', register_username=username), 400
+
+    if len(username) > MAX_USERNAME_LENGTH:
+        flash(f"Username must be {MAX_USERNAME_LENGTH} characters or fewer.", "error")
+        return render_template('login.html', auth_mode='register', register_username=username[:MAX_USERNAME_LENGTH]), 400
+
+    if len(password) > MAX_PASSWORD_LENGTH:
+        flash(f"Password must be {MAX_PASSWORD_LENGTH} characters or fewer.", "error")
         return render_template('login.html', auth_mode='register', register_username=username), 400
 
     if password != confirm_password:
@@ -79,6 +102,7 @@ def register():
     db.session.commit()
 
     session.clear()
+    session.permanent = True
     session['user_id'] = new_user.id
     session['role_level'] = 1
     session['username'] = new_user.username
