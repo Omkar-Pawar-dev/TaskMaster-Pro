@@ -17,3 +17,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Use Render's free web tier with an external free-tier PostgreSQL provider as a no-cost best effort. Providers can change free-tier limits or availability; no lifetime-free guarantee is possible. Repository changes do not provision services.
 - Normalize accepted PostgreSQL URL driver schemes to `postgresql+psycopg2`, matching the pinned installed driver and avoiding deployment failures when providers supply a psycopg 3 URL.
 - Make deployment health verification fail immediately when a live service returns a stale build or lacks the health endpoint. Retry only transient network, startup, and database failures, bounded to three minutes.
+
+## 2026-12-26 — Project-local Neon agent setup
+
+- Keep Neon MCP configuration project-local in `.vscode/mcp.json` and use OAuth so no Neon API key or credential is committed.
+- Install Neon skills into `.agents/skills` with `skills-lock.json` for reproducible project-level agent guidance.
+- Keep all Neon agent tooling on `dev`; the production promotion allowlist intentionally excludes it.
