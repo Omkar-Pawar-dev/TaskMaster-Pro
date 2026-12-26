@@ -384,7 +384,7 @@
                 </div>
 
                 {% if can_manage %}
-                <div class="tm-card p-4">
+                <div class="tm-card p-4 mb-4">
                     <h2 class="h6 fw-bold mb-3">Edit Group Details</h2>
                     <form action="{{ url_for('groups.edit_group', group_id=group.id) }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -401,10 +401,121 @@
                         <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold">Save Changes</button>
                     </form>
                 </div>
+
+                <div class="tm-card p-4 border-danger">
+                    <h2 class="h6 fw-bold text-danger mb-1">
+                        <i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Danger Zone
+                    </h2>
+                    <p class="small text-secondary mb-3">
+                        Deleting <strong>{{ group.name }}</strong> is permanent and cannot be undone. You will be asked how to handle its
+                        <strong>{{ pending_count }}</strong> pending task{{ '' if pending_count == 1 else 's' }} and
+                        <strong>{{ completed_count }}</strong> completed task{{ '' if completed_count == 1 else 's' }}.
+                    </p>
+                    <button type="button" class="btn btn-sm btn-outline-danger w-100 fw-semibold"
+                        data-bs-toggle="modal" data-bs-target="#deleteGroupModal">
+                        Delete Group…
+                    </button>
+                </div>
                 {% endif %}
             </div>
         </div>
     </main>
+
+    {% if can_manage %}
+    <!-- High-Friction Safe Group Deletion Modal -->
+    <div class="modal fade" id="deleteGroupModal" tabindex="-1" aria-labelledby="deleteGroupModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <form action="{{ url_for('groups.delete_group', group_id=group.id) }}" method="POST"
+                class="modal-content border-0 shadow-lg rounded-4" data-delete-group-form data-expected-name="{{ group.name }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold text-danger" id="deleteGroupModalTitle">
+                        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>Permanently delete "{{ group.name }}"?
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert tm-alert-error py-2 px-3 mb-3">
+                        <i class="bi bi-shield-exclamation flex-shrink-0 mt-1" aria-hidden="true"></i>
+                        <div class="small">
+                            <strong>Warning — irreversible action.</strong> Deleting this group will remove
+                            <strong>{{ memberships|length }} member{{ '' if memberships|length == 1 else 's' }}</strong> from the group and affect
+                            <strong>{{ pending_count }} pending task{{ '' if pending_count == 1 else 's' }}</strong> and
+                            <strong>{{ completed_count }} completed task{{ '' if completed_count == 1 else 's' }}</strong>.
+                        </div>
+                    </div>
+
+                    <fieldset class="mb-3">
+                        <legend class="form-label mb-2">1. What should happen to the {{ pending_count }} pending task{{ '' if pending_count == 1 else 's' }}?</legend>
+                        <div class="d-flex flex-column gap-2">
+                            <label class="border rounded-3 p-2 d-flex align-items-start gap-2" style="border-color: var(--tm-border) !important; cursor: pointer;">
+                                <input type="radio" class="form-check-input mt-1" name="pending_action" value="public" checked data-pending-action>
+                                <span class="small">
+                                    <strong>Make public</strong> — move pending tasks onto the Public Board so nothing is lost.
+                                </span>
+                            </label>
+                            <label class="border rounded-3 p-2 d-flex align-items-start gap-2" style="border-color: var(--tm-border) !important; cursor: pointer;">
+                                <input type="radio" class="form-check-input mt-1" name="pending_action" value="move" data-pending-action {% if not move_target_groups %}disabled{% endif %}>
+                                <span class="small flex-grow-1">
+                                    <strong>Move to another group</strong> — transfer pending tasks to a group the creator belongs to (resets public-share flag off).
+                                    {% if move_target_groups %}
+                                    <select name="target_group_id" class="form-select form-select-sm mt-2" data-target-group-select disabled>
+                                        {% for tg in move_target_groups %}
+                                        <option value="{{ tg.id }}">{{ tg.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    {% else %}
+                                    <span class="d-block text-secondary mt-1">No other eligible groups available for this creator.</span>
+                                    {% endif %}
+                                </span>
+                            </label>
+                            <label class="border rounded-3 p-2 d-flex align-items-start gap-2" style="border-color: var(--tm-border) !important; cursor: pointer;">
+                                <input type="radio" class="form-check-input mt-1" name="pending_action" value="delete" data-pending-action>
+                                <span class="small">
+                                    <strong class="text-danger">Delete permanently</strong> — erase all pending tasks in this group forever.
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="mb-3">
+                        <legend class="form-label mb-2">2. What should happen to the {{ completed_count }} completed task{{ '' if completed_count == 1 else 's' }}?</legend>
+                        <div class="d-flex flex-column gap-2">
+                            <label class="border rounded-3 p-2 d-flex align-items-start gap-2" style="border-color: var(--tm-border) !important; cursor: pointer;">
+                                <input type="radio" class="form-check-input mt-1" name="completed_action" value="public_history" checked>
+                                <span class="small">
+                                    <strong>Move to Public History</strong> — preserve the completed task record in Public History.
+                                </span>
+                            </label>
+                            <label class="border rounded-3 p-2 d-flex align-items-start gap-2" style="border-color: var(--tm-border) !important; cursor: pointer;">
+                                <input type="radio" class="form-check-input mt-1" name="completed_action" value="delete">
+                                <span class="small">
+                                    <strong class="text-danger">Delete permanently</strong> — remove completed history for this group forever.
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <div class="mb-1">
+                        <label for="confirmGroupNameInput" class="form-label">
+                            3. Type <code class="px-1 rounded bg-light text-danger">{{ group.name }}</code> to unlock deletion
+                        </label>
+                        <input type="text" id="confirmGroupNameInput" name="confirm_group_name"
+                            class="form-control" autocomplete="off" spellcheck="false"
+                            placeholder="{{ group.name }}" data-confirm-group-input>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger fw-semibold px-3" style="min-height: 44px; border-radius: 8px;"
+                        data-delete-group-submit disabled>
+                        Delete Group Permanently
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>

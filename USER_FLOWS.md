@@ -60,6 +60,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Group header with `name`, `about`, creator, counts, and **Published | Nearing Deadline** sort toggle.
   - Group task composer with deadlines, message flares (max 3), and **"Also show on Public Board"** toggle.
   - Member list with **Add / Remove** controls (group creator L2 or L3; creator cannot be removed) and **Edit Group Details** form.
+  - **Danger Zone → Delete Group…** (group creator L2 or L3): high-friction modal with irreversible warning showing exact affected member/pending/completed counts, radio choices for **Pending tasks** (Make public / Move to another group the creator belongs to, resetting public-share flag off / Delete permanently) and **Completed tasks** (Move to Public History / Delete permanently), plus **exact group name type-to-confirm** input that unlocks **Delete Group Permanently**.
 - **Users tab (L2+):**
   - Displays a pending count badge on the tab button (desktop & mobile) when user flare requests await review.
   - **Flare Approvals Queue** card listing pending user role flare requests with optional review note, **Approve**, and **Reject** actions.

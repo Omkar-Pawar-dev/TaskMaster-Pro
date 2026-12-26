@@ -702,6 +702,90 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertIn("Shared publicly", grp_hist_section)
         self.assertEqual(self.client.get(f"/groups/{gid}").status_code, 200)
 
+    def test_safe_group_deletion_requires_exact_name_and_routes_tasks(self):
+        with self.app.app_context():
+            owner = User(username="owner", role_level=2)
+            owner.set_password("pw")
+            other_mgr = User(username="other_mgr", role_level=2)
+            other_mgr.set_password("pw")
+            db.session.add_all([owner, other_mgr])
+            db.session.commit()
+
+            g_src = Group(name="Legacy Team", about="Retiring", created_by_id=owner.id)
+            g_dest = Group(name="Platform", about="New home", created_by_id=owner.id)
+            g_other = Group(name="Foreign", about="Not creator's", created_by_id=other_mgr.id)
+            db.session.add_all([g_src, g_dest, g_other])
+            db.session.flush()
+            db.session.add_all([
+                GroupMember(group_id=g_src.id, user_id=owner.id, added_by_id=owner.id),
+                GroupMember(group_id=g_dest.id, user_id=owner.id, added_by_id=owner.id),
+                GroupMember(group_id=g_other.id, user_id=other_mgr.id, added_by_id=other_mgr.id),
+            ])
+            t_pending = Todo(task="Move me", user_id=owner.id, group_id=g_src.id, is_public=True, status="active")
+            t_done = Todo(task="Archive me", user_id=owner.id, group_id=g_src.id, is_public=False, status="completed", completed_at=utc_now_naive())
+            db.session.add_all([t_pending, t_done])
+            db.session.commit()
+            owner_id, other_id = owner.id, other_mgr.id
+            src_id, dest_id, other_gid = g_src.id, g_dest.id, g_other.id
+            pending_id, done_id = t_pending.id, t_done.id
+
+        # Non-creator L2 cannot delete
+        with self.client.session_transaction() as session:
+            session["user_id"] = other_id
+            session["role_level"] = 2
+            session["username"] = "other_mgr"
+        self.client.post(
+            f"/groups/{src_id}/delete",
+            data={"confirm_group_name": "Legacy Team", "pending_action": "delete", "completed_action": "delete"},
+        )
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Group, src_id))
+
+        # Owner with wrong confirmation text cannot delete
+        with self.client.session_transaction() as session:
+            session["user_id"] = owner_id
+            session["role_level"] = 2
+            session["username"] = "owner"
+        self.client.post(
+            f"/groups/{src_id}/delete",
+            data={"confirm_group_name": "legacy team", "pending_action": "public", "completed_action": "public_history"},
+        )
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Group, src_id))
+
+        # Cannot move pending tasks into a group where creator is not a member
+        self.client.post(
+            f"/groups/{src_id}/delete",
+            data={
+                "confirm_group_name": "Legacy Team",
+                "pending_action": "move",
+                "target_group_id": str(other_gid),
+                "completed_action": "public_history",
+            },
+        )
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Group, src_id))
+
+        # Valid deletion: move pending -> Platform (resets is_public=False), completed -> Public History
+        self.client.post(
+            f"/groups/{src_id}/delete",
+            data={
+                "confirm_group_name": "Legacy Team",
+                "pending_action": "move",
+                "target_group_id": str(dest_id),
+                "completed_action": "public_history",
+            },
+        )
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Group, src_id))
+            moved = db.session.get(Todo, pending_id)
+            self.assertEqual(moved.group_id, dest_id)
+            self.assertFalse(moved.is_public)
+            archived = db.session.get(Todo, done_id)
+            self.assertIsNone(archived.group_id)
+            self.assertTrue(archived.is_public)
+            self.assertEqual(archived.status, "completed")
+
 
 class SecurityTests(unittest.TestCase):
     @classmethod
