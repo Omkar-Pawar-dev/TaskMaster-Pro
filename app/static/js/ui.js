@@ -172,4 +172,22 @@
         if (presetSelect) presetSelect.addEventListener("change", sync);
         sync();
     });
+
+    // Enforce max-3 flare selection client-side (server also enforces)
+    document.querySelectorAll("[data-flare-picker]").forEach((picker) => {
+        const max = parseInt(picker.dataset.maxFlares || "3", 10);
+        const checkboxes = Array.from(picker.querySelectorAll(".tm-flare-checkbox"));
+        const counter = picker.querySelector("[data-flare-count]");
+
+        const sync = () => {
+            const checkedCount = checkboxes.filter((cb) => cb.checked).length;
+            if (counter) counter.textContent = `(${checkedCount}/${max})`;
+            checkboxes.forEach((cb) => {
+                cb.disabled = !cb.checked && checkedCount >= max;
+            });
+        };
+
+        checkboxes.forEach((cb) => cb.addEventListener("change", sync));
+        sync();
+    });
 })();
