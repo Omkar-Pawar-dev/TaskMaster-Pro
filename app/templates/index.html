@@ -170,6 +170,7 @@
                     {% if role_level >= 1 %}
                     <div class="p-3 p-md-4 border-bottom" style="background: var(--tm-surface-subtle);">
                         <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task" class="d-flex flex-column flex-sm-row gap-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <label for="newTaskInput" class="visually-hidden">New task description</label>
                             <input type="text" id="newTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
                                 placeholder="What needs to be done?" maxlength="2000" required>
@@ -189,6 +190,7 @@
                             {% if can_manage_task %}
                             <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST"
                                 class="tm-task-edit-form" aria-label="Edit task {{ task.id }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
                                     <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
                                     <div class="flex-grow-1 min-w-0">
@@ -267,6 +269,7 @@
                             <h2 class="h6 fw-bold mb-1" id="create-user-heading">Add Team Member</h2>
                             <p class="small text-secondary mb-3">Create a new account with role-appropriate access.</p>
                             <form action="{{ url_for('admin.create_user') }}" method="POST" aria-labelledby="create-user-heading">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="mb-3">
                                     <label for="newUsername" class="form-label">Username</label>
                                     <input type="text" id="newUsername" name="username" class="form-control"
@@ -380,6 +383,7 @@
                             {% if role_level >= 1 %}
                             <h3 class="h6 fw-bold mb-3" id="change-password-heading">Change My Password</h3>
                             <form action="{{ url_for('auth.change_password') }}" method="POST" aria-labelledby="change-password-heading" id="changePasswordForm">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <div class="mb-3">
                                     <label for="changeNewPassword" class="form-label">New password</label>
                                     <div class="tm-password-wrap">
@@ -434,6 +438,7 @@
                 <div class="modal-footer border-top-0 pt-0">
                     <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
                     <form id="confirmModalForm" method="POST" action="">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-danger fw-semibold px-3" id="confirmModalCta" style="min-height: 44px; border-radius: 8px;">Confirm</button>
                     </form>
                 </div>
@@ -446,6 +451,7 @@
     <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form id="resetPasswordForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-header border-bottom-0 pb-0">
                     <h2 class="modal-title h5 fw-bold" id="resetPasswordTitle">Reset password</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
@@ -472,85 +478,7 @@
     {% endif %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        (() => {
-            // Mobile menu tab switching
-            const mobileMenu = document.getElementById("mobileMenu");
-            document.querySelectorAll(".mobile-tab-btn").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const targetTab = document.getElementById(btn.dataset.targetTab);
-                    if (targetTab) {
-                        bootstrap.Tab.getOrCreateInstance(targetTab).show();
-                    }
-                    if (mobileMenu) {
-                        bootstrap.Offcanvas.getOrCreateInstance(mobileMenu).hide();
-                    }
-                });
-            });
-
-            // Reusable password visibility toggles
-            document.querySelectorAll("[data-toggle-target]").forEach((toggle) => {
-                toggle.addEventListener("click", () => {
-                    const input = document.getElementById(toggle.dataset.toggleTarget);
-                    if (!input) return;
-                    const show = input.type === "password";
-                    input.type = show ? "text" : "password";
-                    toggle.setAttribute("aria-pressed", String(show));
-                    toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
-                    const icon = toggle.querySelector("i");
-                    if (icon) {
-                        icon.classList.toggle("bi-eye", !show);
-                        icon.classList.toggle("bi-eye-slash", show);
-                    }
-                });
-            });
-
-            // Live confirmation modal binding
-            const confirmModal = document.getElementById("confirmModal");
-            if (confirmModal) {
-                confirmModal.addEventListener("show.bs.modal", (event) => {
-                    const trigger = event.relatedTarget;
-                    if (!trigger) return;
-                    document.getElementById("confirmModalTitle").textContent = trigger.dataset.confirmTitle || "Confirm action";
-                    document.getElementById("confirmModalBody").textContent = trigger.dataset.confirmBody || "Are you sure?";
-                    document.getElementById("confirmModalCta").textContent = trigger.dataset.confirmCta || "Confirm";
-                    document.getElementById("confirmModalForm").action = trigger.dataset.confirmAction || "";
-                });
-            }
-
-            // Reset password modal binding (Superadmin)
-            const resetModal = document.getElementById("resetPasswordModal");
-            if (resetModal) {
-                resetModal.addEventListener("show.bs.modal", (event) => {
-                    const trigger = event.relatedTarget;
-                    if (!trigger) return;
-                    document.getElementById("resetPasswordUser").textContent = trigger.dataset.resetUser || "";
-                    document.getElementById("resetPasswordForm").action = trigger.dataset.resetAction || "";
-                    const pwInput = document.getElementById("modalNewPassword");
-                    if (pwInput) pwInput.value = "";
-                });
-            }
-
-            // Live password match hint (only after interaction)
-            const pwNew = document.getElementById("changeNewPassword");
-            const pwConfirm = document.getElementById("changeConfirmPassword");
-            const pwMsg = document.getElementById("passwordMatchMsg");
-            if (pwNew && pwConfirm && pwMsg) {
-                const checkMatch = () => {
-                    if (!pwConfirm.value) {
-                        pwMsg.classList.add("d-none");
-                        return;
-                    }
-                    const match = pwNew.value === pwConfirm.value;
-                    pwMsg.classList.remove("d-none", "text-success", "text-danger");
-                    pwMsg.classList.add(match ? "text-success" : "text-danger");
-                    pwMsg.textContent = match ? "Passwords match." : "Passwords do not match yet.";
-                };
-                pwConfirm.addEventListener("input", checkMatch);
-                pwNew.addEventListener("input", checkMatch);
-            }
-        })();
-    </script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>
 

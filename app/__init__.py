@@ -1,13 +1,32 @@
+import hmac
 import os
+import secrets
+from datetime import timedelta
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, abort, request, session
+from flask_socketio import SocketIO
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
+socketio = SocketIO(async_mode="threading")
+
+_MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_CSP_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' https://cdn.jsdelivr.net https://cdn.socket.io",
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
+    "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:",
+    "img-src 'self' data:",
+    "connect-src 'self' ws: wss:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+])
 
 
 def _normalize_postgresql_url(database_url):
@@ -28,6 +47,14 @@ def _normalize_postgresql_url(database_url):
     return database_url.set(drivername="postgresql+psycopg2")
 
 
+def _get_or_create_csrf_token():
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
 def create_app(test_config=None):
     flask_app = Flask(__name__)
     flask_app.config.from_mapping(
@@ -39,7 +66,9 @@ def create_app(test_config=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=True,
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         PREFERRED_URL_SCHEME="https",
+        CSRF_ENABLED=True,
     )
     if test_config is not None:
         flask_app.config.update(test_config)
@@ -65,9 +94,49 @@ def create_app(test_config=None):
             raise RuntimeError("SUPERADMIN_USER and SUPERADMIN_PASS must be configured.")
 
     db.init_app(flask_app)
+    socketio.init_app(flask_app, cors_allowed_origins=None)
+
+    from app.realtime import register_realtime_handlers
+
+    register_realtime_handlers(socketio)
+
+    @flask_app.context_processor
+    def inject_csrf_token():
+        return {"csrf_token": _get_or_create_csrf_token}
+
+    @flask_app.before_request
+    def protect_csrf():
+        if not flask_app.config.get("CSRF_ENABLED", True):
+            return None
+        if request.method not in _MUTATING_METHODS:
+            return None
+        expected = session.get("_csrf_token")
+        provided = (
+            request.form.get("csrf_token")
+            or request.headers.get("X-CSRFToken")
+            or ""
+        )
+        if not expected or not provided or not hmac.compare_digest(expected, provided):
+            abort(400, description="Invalid or missing CSRF token.")
+        return None
+
+    @flask_app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+        )
+        response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+        if not flask_app.testing:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
 
     with flask_app.app_context():
-        from app.models import Todo, User
+        from app.models import ContactRequest, Message, Todo, User
 
         db.create_all()
         if not flask_app.testing:
@@ -86,10 +155,12 @@ def create_app(test_config=None):
         return {"status": "ok", "build_id": flask_app.config["BUILD_ID"]}, 200
 
     from app.routes.auth import auth_bp
+    from app.routes.chat import chat_bp
     from app.routes.tasks import tasks_bp
     from app.routes.admin import admin_bp
 
     flask_app.register_blueprint(auth_bp)
+    flask_app.register_blueprint(chat_bp)
     flask_app.register_blueprint(tasks_bp)
     flask_app.register_blueprint(admin_bp)
 
