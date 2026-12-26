@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from app import _normalize_postgresql_url, create_app, db
-from app.models import ContactRequest, Message, Todo, User
+from app.models import Todo, User
 
 
 class TaskMasterAppTests(unittest.TestCase):
@@ -226,8 +226,8 @@ class TaskMasterAppTests(unittest.TestCase):
             session["role_level"] = 1
             session["username"] = "alice"
 
-        # Dashboard shows edit form for own task only (legacy /tasks route)
-        dashboard = self.client.get("/tasks").get_data(as_text=True)
+        # Dashboard shows edit form for own task only
+        dashboard = self.client.get("/").get_data(as_text=True)
         self.assertIn(f"/edit/{alice_task_id}", dashboard)
         self.assertNotIn(f"/edit/{bob_task_id}", dashboard)
         self.assertIn("Bob task", dashboard)
@@ -304,7 +304,7 @@ class SecurityTests(unittest.TestCase):
         self.assertIn("Permissions-Policy", response.headers)
         csp = response.headers.get("Content-Security-Policy", "")
         self.assertIn("frame-ancestors 'none'", csp)
-        self.assertIn("script-src 'self' https://cdn.jsdelivr.net", csp)
+        self.assertIn("script-src 'self' https://cdn.jsdelivr.net;", csp)
 
     def test_sqli_payloads_cannot_bypass_login_or_drop_tables(self):
         with self.app.app_context():
@@ -350,144 +350,6 @@ class SecurityTests(unittest.TestCase):
             },
         )
         self.assertEqual(reg.status_code, 400)
-
-
-class ChatAndContactRequestTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.app = create_app(
-            {
-                "TESTING": True,
-                "SECRET_KEY": "chat-test-secret",
-                "SQLALCHEMY_DATABASE_URI": "sqlite://",
-                "SESSION_COOKIE_SECURE": False,
-                "CSRF_ENABLED": False,
-                "BUILD_ID": "test-build",
-            }
-        )
-
-    @classmethod
-    def tearDownClass(cls):
-        with cls.app.app_context():
-            db.session.remove()
-            db.drop_all()
-
-    def setUp(self):
-        with self.app.app_context():
-            db.drop_all()
-            db.create_all()
-            self.alice = User(username="alice", role_level=1)
-            self.alice.set_password("pw")
-            self.bob = User(username="bob", role_level=1)
-            self.bob.set_password("pw")
-            self.charlie = User(username="charlie", role_level=1)
-            self.charlie.set_password("pw")
-            db.session.add_all([self.alice, self.bob, self.charlie])
-            db.session.commit()
-            self.alice_id = self.alice.id
-            self.bob_id = self.bob.id
-            self.charlie_id = self.charlie.id
-        self.client = self.app.test_client()
-
-    def _login_as(self, user_id, username, role_level=1):
-        with self.client.session_transaction() as sess:
-            sess["user_id"] = user_id
-            sess["username"] = username
-            sess["role_level"] = role_level
-
-    def test_chat_general_send_edit_delete_and_owner_scoping(self):
-        self._login_as(self.alice_id, "alice", 1)
-        res = self.client.post(
-            "/messages",
-            json={"body": "Hello #general"},
-            headers={"Accept": "application/json"},
-        )
-        self.assertEqual(res.status_code, 201)
-        msg_id = res.get_json()["message"]["id"]
-
-        # Bob cannot edit or delete Alice's message
-        self._login_as(self.bob_id, "bob", 1)
-        self.assertEqual(
-            self.client.post(
-                f"/messages/{msg_id}/edit",
-                json={"body": "Tampered"},
-                headers={"Accept": "application/json"},
-            ).status_code,
-            403,
-        )
-        self.assertEqual(
-            self.client.post(
-                f"/messages/{msg_id}/delete",
-                headers={"Accept": "application/json"},
-            ).status_code,
-            403,
-        )
-
-        # Alice can edit and delete her own message
-        self._login_as(self.alice_id, "alice", 1)
-        edited = self.client.post(
-            f"/messages/{msg_id}/edit",
-            json={"body": "Edited message"},
-            headers={"Accept": "application/json"},
-        )
-        self.assertEqual(edited.status_code, 200)
-        self.assertTrue(edited.get_json()["message"]["edited"])
-
-        deleted = self.client.post(
-            f"/messages/{msg_id}/delete",
-            headers={"Accept": "application/json"},
-        )
-        self.assertEqual(deleted.status_code, 200)
-        with self.app.app_context():
-            self.assertIsNone(db.session.get(Message, msg_id))
-
-    def test_contact_request_flow_and_dm_privacy(self):
-        # Cannot DM before a contact request is accepted
-        self._login_as(self.alice_id, "alice", 1)
-        blocked = self.client.post(
-            "/messages",
-            json={"body": "Hi Bob", "recipient_id": self.bob_id},
-            headers={"Accept": "application/json"},
-        )
-        self.assertEqual(blocked.status_code, 403)
-
-        # Alice sends request by @username
-        self.client.post("/contacts/request", data={"username": "@bob"})
-        with self.app.app_context():
-            req = ContactRequest.query.one()
-            self.assertEqual(req.status, "pending")
-            req_id = req.id
-
-        # Bob accepts the request
-        self._login_as(self.bob_id, "bob", 1)
-        self.client.post(f"/contacts/requests/{req_id}/respond", data={"action": "accept"})
-        with self.app.app_context():
-            self.assertEqual(db.session.get(ContactRequest, req_id).status, "accepted")
-
-        # Now Alice and Bob can exchange DMs
-        self._login_as(self.alice_id, "alice", 1)
-        sent = self.client.post(
-            "/messages",
-            json={"body": "Secret DM", "recipient_id": self.bob_id},
-            headers={"Accept": "application/json"},
-        )
-        self.assertEqual(sent.status_code, 201)
-
-        # Charlie is NOT connected and cannot read Alice<->Bob DMs
-        self._login_as(self.charlie_id, "charlie", 1)
-        api_res = self.client.get(f"/api/messages?dm={self.bob_id}")
-        self.assertEqual(api_res.status_code, 403)
-
-    def test_update_username_changes_handle_and_rejects_duplicates(self):
-        self._login_as(self.alice_id, "alice", 1)
-        self.client.post("/account/username", data={"username": "@alice_new"})
-        with self.app.app_context():
-            self.assertEqual(db.session.get(User, self.alice_id).username, "alice_new")
-
-        # Cannot claim Bob's handle
-        self.client.post("/account/username", data={"username": "bob"})
-        with self.app.app_context():
-            self.assertEqual(db.session.get(User, self.alice_id).username, "alice_new")
 
 
 if __name__ == "__main__":

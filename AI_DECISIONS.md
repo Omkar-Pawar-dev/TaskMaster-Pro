@@ -58,8 +58,6 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Move template inline scripts into `app/static/js/ui.js` so `Content-Security-Policy` enforces `script-src 'self' https://cdn.jsdelivr.net` without `'unsafe-inline'`.
 - Keep all queries strictly ORM-parameterized, strip null bytes, enforce schema-aligned length caps, run dummy password verification for unknown usernames on `/login`, and protect these guarantees with dedicated `SecurityTests`.
 
-## 2026-12-26 — Real-time WhatsApp-like chat & username-gated DMs
+## 2026-12-26 — Revert WhatsApp chat pivot back to TaskMaster Pro
 
-- Use `Flask-SocketIO` + `simple-websocket` in `threading` async mode with Gunicorn `gthread` (`--workers 1 --threads 20`) instead of `eventlet` for reliable Python 3.12 WebSocket support on Render free tier.
-- Keep the legacy `Todo` model untouched (accessible at `/tasks`) while adding `Message` and `ContactRequest` tables for `#general` and request-gated 1:1 DMs.
-- Require an `accepted` `ContactRequest` before users can view, send, or join a Socket.IO DM room with another `@username`.
+- Revert merge commit `24cce5e` (`feat/whatsapp-chat`) via a new `revert/whatsapp-chat` branch rather than force-pushing `origin/dev`, keeping the repository focused on the hardened TaskMaster Pro task board (`6b85444` baseline).

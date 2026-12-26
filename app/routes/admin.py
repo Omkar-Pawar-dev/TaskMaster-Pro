@@ -6,10 +6,6 @@ from app.decorators import requires_level
 admin_bp = Blueprint('admin', __name__)
 
 
-def _back():
-    return redirect(request.referrer or url_for('chat.general'))
-
-
 @admin_bp.route('/create_user', methods=['POST'])
 @requires_level(2)
 def create_user():
@@ -33,7 +29,7 @@ def create_user():
     new_password = (request.form.get('password') or '').replace('\x00', '')
     if not new_username or not new_password.strip():
         flash("Username and password are required.", "error")
-        return _back()
+        return redirect(url_for('tasks.index'))
     if len(new_username) > 80 or len(new_password) > 256:
         flash("Username or password exceeds the allowed length.", "error")
         return redirect(url_for('tasks.index'))
@@ -47,7 +43,7 @@ def create_user():
     db.session.add(new_user)
     db.session.commit()
     flash(f"User '{new_username}' created successfully.", "success")
-    return _back()
+    return redirect(url_for('tasks.index'))
 
 
 @admin_bp.route('/reset_password/<int:user_id>', methods=['POST'])
@@ -63,7 +59,7 @@ def reset_password(user_id):
     else:
         flash("Password update failed: please provide a non-empty password.", "error")
 
-    return _back()
+    return redirect(url_for('tasks.index'))
 
 
 @admin_bp.route('/delete_user/<int:user_id>', methods=['POST'])
@@ -79,4 +75,4 @@ def delete_user(user_id):
     db.session.delete(target_user)
     db.session.commit()
     flash(f"User '{target_user.username}' removed.", "success")
-    return _back()
+    return redirect(url_for('tasks.index'))
