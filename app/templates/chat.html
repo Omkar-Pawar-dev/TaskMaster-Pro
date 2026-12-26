@@ -1,0 +1,355 @@
+{% set role_level = session.get('role_level', 0)|int %}
+{% set current_user_id = session.get('user_id') %}
+{% set role_name = 'Superadmin' if role_level == 3 else ('Manager' if role_level == 2 else ('User' if role_level == 1 else 'Guest')) %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if active_peer %}@{{ active_peer.username }} · {% else %}#general · {% endif %}TaskMaster Chat</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">
+</head>
+
+<body>
+    <div id="chatApp"
+        class="wa-app {% if active_peer %}is-chat-open{% else %}is-chat-open{% endif %}"
+        data-user-id="{{ current_user_id or '' }}"
+        data-role-level="{{ role_level }}"
+        data-active-room="{{ active_room }}"
+        data-peer-id="{{ active_peer.id if active_peer else '' }}"
+        data-csrf-token="{{ csrf_token() }}">
+
+        <!-- LEFT SIDEBAR -->
+        <aside class="wa-sidebar" aria-label="Conversations">
+            <header class="wa-sidebar-header">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <span class="wa-avatar" aria-hidden="true">{{ session['username'][:2] }}</span>
+                    <div class="min-w-0">
+                        <div class="fw-bold small text-truncate">@{{ session['username'] }}</div>
+                        <div class="text-secondary" style="font-size: 0.72rem;">{{ role_name }} (L{{ role_level }})</div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    {% if role_level >= 1 %}
+                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="modal" data-bs-target="#accountModal"
+                        aria-label="Account settings" title="Account & @username">
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-light text-danger"
+                        aria-label="Sign out" title="Sign out">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Flash messages inside sidebar -->
+            {% with messages_flash = get_flashed_messages(with_categories=true) %}
+            {% if messages_flash %}
+            <div class="p-2 border-bottom bg-white">
+                {% for category, message in messages_flash %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else ('success' if category == 'success' else 'info') }} alert-dismissible fade show py-2 px-3 small mb-1"
+                    role="{{ 'alert' if category == 'error' else 'status' }}">
+                    {{ message }}
+                    <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% if role_level >= 1 %}
+            <!-- Connect by Username -->
+            <div class="wa-connect-box">
+                <form action="{{ url_for('chat.send_contact_request') }}" method="POST" class="d-flex gap-2" aria-label="Connect by username">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="connectUsernameInput" class="visually-hidden">Username to connect with</label>
+                    <input type="text" id="connectUsernameInput" name="username" class="form-control form-control-sm"
+                        placeholder="Connect via @username" maxlength="80" spellcheck="false" autocomplete="off" required>
+                    <button type="submit" class="btn btn-sm wa-btn-accent flex-shrink-0">Add</button>
+                </form>
+            </div>
+            {% endif %}
+
+            <div class="wa-chat-list">
+                <!-- Shared Group Room -->
+                <div class="wa-section-label">Group Room</div>
+                <a href="{{ url_for('chat.general') }}" class="wa-chat-item {% if not active_peer %}is-active{% endif %}">
+                    <span class="wa-avatar wa-avatar-general" aria-hidden="true"><i class="bi bi-hash fs-5"></i></span>
+                    <div class="wa-chat-item-meta">
+                        <div class="wa-chat-item-title">#general</div>
+                        <div class="wa-chat-item-preview">
+                            {% if general_last %}
+                            @{{ general_last.sender.username }}: {{ general_last.body }}
+                            {% else %}
+                            Shared room for everyone
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+
+                {% if role_level >= 1 %}
+                <!-- Incoming Requests -->
+                {% if incoming_requests %}
+                <div class="wa-section-label">Requests ({{ incoming_requests|length }})</div>
+                {% for req in incoming_requests %}
+                <div class="wa-request-card">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="wa-avatar wa-avatar-sm" aria-hidden="true">{{ req.requester.username[:2] }}</span>
+                        <span class="small fw-semibold text-truncate">@{{ req.requester.username }}</span>
+                    </div>
+                    <div class="d-flex gap-1 flex-shrink-0">
+                        <form action="{{ url_for('chat.respond_contact_request', request_id=req.id) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="accept">
+                            <button type="submit" class="btn btn-sm wa-btn-accent py-0 px-2" title="Accept">Accept</button>
+                        </form>
+                        <form action="{{ url_for('chat.respond_contact_request', request_id=req.id) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="decline">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Decline">×</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
+
+                <!-- Accepted Direct Messages -->
+                <div class="wa-section-label">Direct Messages ({{ dm_contacts|length }})</div>
+                {% if dm_contacts %}
+                {% for item in dm_contacts %}
+                <a href="{{ url_for('chat.direct_message', peer_id=item.user.id) }}"
+                    class="wa-chat-item {% if active_peer and active_peer.id == item.user.id %}is-active{% endif %}">
+                    <span class="wa-avatar" aria-hidden="true">{{ item.user.username[:2] }}</span>
+                    <div class="wa-chat-item-meta">
+                        <div class="wa-chat-item-title">@{{ item.user.username }}</div>
+                        <div class="wa-chat-item-preview">
+                            {% if item.last_message %}
+                            {{ item.last_message.body }}
+                            {% else %}
+                            Tap to start chatting
+                            {% endif %}
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+                {% else %}
+                <p class="small text-secondary px-3 py-2 mb-0">No connections yet. Enter a <strong>@username</strong> above to send a request.</p>
+                {% endif %}
+
+                <!-- Outgoing Pending Requests -->
+                {% if outgoing_requests %}
+                <div class="wa-section-label">Sent Requests</div>
+                {% for req in outgoing_requests %}
+                <div class="wa-request-card">
+                    <span class="small text-truncate">@{{ req.recipient.username }}</span>
+                    <span class="badge bg-light text-secondary border">Pending</span>
+                </div>
+                {% endfor %}
+                {% endif %}
+                {% endif %}
+            </div>
+        </aside>
+
+        <!-- MAIN CHAT PANE -->
+        <main class="wa-main">
+            <header class="wa-main-header">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    {% if active_peer %}
+                    <a href="{{ url_for('chat.general') }}" class="btn btn-sm btn-light d-md-none" aria-label="Back to chats">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    </a>
+                    <span class="wa-avatar" aria-hidden="true">{{ active_peer.username[:2] }}</span>
+                    <div class="min-w-0">
+                        <div class="fw-bold text-truncate">@{{ active_peer.username }}</div>
+                        <div class="small text-secondary d-flex align-items-center gap-2">
+                            <span><span class="wa-status-dot" id="socketStatusDot"></span><span id="socketStatusText">Connecting…</span></span>
+                            <span class="wa-typing" id="typingIndicator" aria-live="polite"></span>
+                        </div>
+                    </div>
+                    {% else %}
+                    <span class="wa-avatar wa-avatar-general" aria-hidden="true"><i class="bi bi-hash fs-5"></i></span>
+                    <div class="min-w-0">
+                        <div class="fw-bold">#general</div>
+                        <div class="small text-secondary d-flex align-items-center gap-2">
+                            <span><span class="wa-status-dot" id="socketStatusDot"></span><span id="socketStatusText">Connecting…</span></span>
+                            <span class="wa-typing" id="typingIndicator" aria-live="polite"></span>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{{ url_for('tasks.index') }}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1"
+                        title="Legacy Tasks board">
+                        <i class="bi bi-check2-square" aria-hidden="true"></i> Tasks
+                    </a>
+                </div>
+            </header>
+
+            <div id="service-wake-status" class="alert alert-info d-none m-2 mb-0 py-2 px-3 small" role="status" aria-live="polite"></div>
+
+            <!-- Messages Scroll Area -->
+            <section id="messagesList" class="wa-messages" aria-label="Messages" aria-live="polite">
+                {% if not messages %}
+                <div class="wa-empty" id="chatEmptyState">
+                    <i class="bi bi-chat-dots fs-2 text-success d-block mb-2" aria-hidden="true"></i>
+                    <div class="fw-bold mb-1">No messages yet</div>
+                    <div class="small">
+                        {% if role_level >= 1 %}
+                        Send the first message below to start the conversation.
+                        {% else %}
+                        Sign in or create an L1 account to start chatting.
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% for msg in messages %}
+                {% set is_mine = current_user_id and msg.sender_id == current_user_id %}
+                {% set can_manage = (role_level >= 2 and msg.recipient_id is none) or (role_level >= 1 and is_mine) %}
+                <div class="wa-bubble-row {% if is_mine %}is-mine{% else %}is-theirs{% endif %}" data-message-id="{{ msg.id }}">
+                    <div class="wa-bubble">
+                        {% if not is_mine and not active_peer %}
+                        <div class="wa-bubble-sender">@{{ msg.sender.username }}</div>
+                        {% endif %}
+                        <div class="wa-bubble-text">{{ msg.body }}</div>
+                        <div class="wa-bubble-footer">
+                            {% if msg.updated_at %}
+                            <span class="wa-edited-tag">edited</span>
+                            {% endif %}
+                            <span>{{ msg.created_at.strftime('%H:%M') }}</span>
+                            {% if can_manage %}
+                            <span class="wa-bubble-actions">
+                                <button type="button" class="wa-action-btn" aria-label="Edit message"
+                                    data-bs-toggle="modal" data-bs-target="#editMessageModal"
+                                    data-message-id="{{ msg.id }}" data-message-body="{{ msg.body }}">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="wa-action-btn is-danger" aria-label="Delete message"
+                                    data-bs-toggle="modal" data-bs-target="#deleteMessageModal"
+                                    data-message-id="{{ msg.id }}">
+                                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                                </button>
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </section>
+
+            <!-- Message Composer -->
+            <footer class="wa-composer">
+                {% if role_level >= 1 %}
+                <form id="composerForm" method="POST" action="{{ url_for('chat.send_message') }}" class="d-flex align-items-center gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if active_peer %}
+                    <input type="hidden" name="recipient_id" value="{{ active_peer.id }}">
+                    {% endif %}
+                    <label for="composerInput" class="visually-hidden">Type a message</label>
+                    <input type="text" id="composerInput" name="body" class="form-control rounded-pill px-3"
+                        placeholder="{% if active_peer %}Message @{{ active_peer.username }}{% else %}Type a message in #general{% endif %}"
+                        maxlength="2000" autocomplete="off" required>
+                    <button type="submit" class="btn wa-send-btn" aria-label="Send message">
+                        <i class="bi bi-send-fill" aria-hidden="true"></i>
+                    </button>
+                </form>
+                {% else %}
+                <div class="d-flex align-items-center justify-content-between gap-2 small text-secondary">
+                    <span><i class="bi bi-eye me-1" aria-hidden="true"></i> Guests can view <strong>#general</strong> in read-only mode.</span>
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm wa-btn-accent">Sign in / Create Account</a>
+                </div>
+                {% endif %}
+            </footer>
+        </main>
+    </div>
+
+    <!-- Edit Message Modal -->
+    <div class="modal fade" id="editMessageModal" tabindex="-1" aria-labelledby="editMessageTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="editMessageForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h6 fw-bold" id="editMessageTitle">Edit message</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="editMessageInput" class="visually-hidden">Message text</label>
+                    <textarea id="editMessageInput" name="body" class="form-control" rows="3" maxlength="2000" required></textarea>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn wa-btn-accent btn-sm">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Message Modal -->
+    <div class="modal fade" id="deleteMessageModal" tabindex="-1" aria-labelledby="deleteMessageTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="deleteMessageForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h6 fw-bold" id="deleteMessageTitle">Delete message?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body small text-secondary">This message will be permanently removed for everyone in this chat.</div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if role_level >= 1 %}
+    <!-- Account / Username Modal -->
+    <div class="modal fade" id="accountModal" tabindex="-1" aria-labelledby="accountModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h6 fw-bold" id="accountModalTitle">Account &amp; @username</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="{{ url_for('auth.update_username') }}" method="POST" class="mb-4">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label for="accountUsernameInput" class="form-label small fw-semibold">Your shareable @username</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">@</span>
+                            <input type="text" id="accountUsernameInput" name="username" class="form-control"
+                                value="{{ session['username'] }}" minlength="3" maxlength="80" spellcheck="false" required>
+                            <button type="submit" class="btn wa-btn-accent">Save</button>
+                        </div>
+                        <div class="form-text">Share this handle so others can send you a chat request.</div>
+                    </form>
+                    <hr>
+                    <form action="{{ url_for('auth.change_password') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="small fw-semibold mb-2">Change password</div>
+                        <input type="password" name="new_password" class="form-control form-control-sm mb-2"
+                            placeholder="New password" autocomplete="new-password" required>
+                        <input type="password" name="confirm_password" class="form-control form-control-sm mb-2"
+                            placeholder="Confirm new password" autocomplete="new-password" required>
+                        <button type="submit" class="btn btn-outline-dark btn-sm w-100">Update password</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
+</body>
+
+</html>

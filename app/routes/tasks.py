@@ -12,7 +12,7 @@ def _now_utc_naive():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-@tasks_bp.route('/')
+@tasks_bp.route('/tasks')
 def index():
     if 'role_level' not in session:
         return redirect(url_for('auth.login'))
