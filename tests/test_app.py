@@ -114,6 +114,54 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertIn(":real-secret-pw@", uri)
         self.assertNotIn("***", uri)
 
+    def test_login_resolves_role_automatically_and_strips_username(self):
+        with self.app.app_context():
+            manager = User(username="alice", role_level=2)
+            manager.set_password("strong-pass")
+            db.session.add(manager)
+            db.session.commit()
+
+        response = self.client.post(
+            "/login",
+            data={"username": "  alice  ", "password": "strong-pass"},
+            follow_redirects=False,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["username"], "alice")
+            self.assertEqual(session["role_level"], 2)
+
+    def test_invalid_login_renders_error_message_and_no_credential_hints(self):
+        response = self.client.post(
+            "/login",
+            data={"username": "ghost", "password": "wrong"},
+        )
+
+        self.assertEqual(response.status_code, 401)
+        html = response.get_data(as_text=True)
+        self.assertIn("Invalid username or password", html)
+        self.assertNotIn("Hint: l1", html)
+        self.assertNotIn("Hint: l2", html)
+
+    def test_malformed_role_returns_400_without_crashing(self):
+        response = self.client.post(
+            "/login",
+            data={"role": "not-a-number", "username": "alice", "password": "x"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Invalid role selection", response.get_data(as_text=True))
+
+    def test_authenticated_user_visiting_login_redirects_to_dashboard(self):
+        with self.client.session_transaction() as session:
+            session["role_level"] = 0
+            session["username"] = "Guest"
+
+        response = self.client.get("/login")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+
 
 if __name__ == "__main__":
     unittest.main()

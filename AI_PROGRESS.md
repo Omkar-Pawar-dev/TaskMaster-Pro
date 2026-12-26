@@ -8,7 +8,8 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-26 | Fix SQLAlchemy password masking bug | `fix/sqlalchemy-url-password` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Root-caused Neon `password authentication failed` on Render: `str(URL)` in SQLAlchemy 2.0 masks passwords as literal `***`. Switched `app/__init__.py` to `.render_as_string(hide_password=False)` and added regression test in `tests/test_app.py`. Compileall OK, 4 files / 13 tests passed (3 Python / 12 tests, 1 Node / 1 test). |
+| 2026-12-26 | Auth logic fixes & full UI/UX overhaul | `feat/auth-and-ui-overhaul` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Fixed sign-in bugs (auto role lookup from DB, rendered flash errors on `/login`, removed hardcoded `l1`/`l2` hints, guarded `int(role)` parsing, trimmed username, redirected signed-in users from `/login`, fixed broken nested `<form>` HTML in `index.html`, SQLAlchemy 2.0 `db.session.get`/`db.get_or_404`). Complete UI/UX rehaul with `app/static/css/app.css`, split sign-in screen, accessible password toggles, confirmation/reset modals, live task expiry pills, empty states, and inline desktop tabs. Compileall OK, 4 files / 17 tests passed (3 Python / 16 tests, 1 Node / 1 test). |
+| 2026-12-26 | Fix SQLAlchemy password masking bug | `fix/sqlalchemy-url-password` (`ea3e30f`, merged `51074a9`) | Complete | Pushed to `origin/dev` (or local pending) | Root-caused Neon `password authentication failed` on Render: `str(URL)` in SQLAlchemy 2.0 masks passwords as literal `***`. Switched `app/__init__.py` to `.render_as_string(hide_password=False)` and added regression test in `tests/test_app.py`. Compileall OK, 4 files / 13 tests passed (3 Python / 12 tests, 1 Node / 1 test). |
 | 2026-12-26 | Fix promote & deploy pipeline | `fix/promote-and-deploy` (`bd2b4ca`, merged `5d180fd`) | Complete | Local only (awaiting push confirmation) | Rewrote `scripts/promote_master.py` to exclusion-based incremental sync modeled on `quiz-platform`; exported `build_id` output in `.github/workflows/ci-cd.yml` + worktree cleanup + 8m timeout; updated `scripts/verify_render_health.py` to retry while Render rolls over from the previous build (300s max). Compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
 | 2026-12-26 | Coding with Omkar workflow alignment | `chore/coding-with-omkar-alignment` (`46c4f38`, merged `59ae01d`) | Complete | Local only (awaiting push confirmation) | Moved `02f3388`/`fcbfde5` off `dev` via `docs/progress-sync` (`de720a7`); added `USER_FLOWS.md`, `scripts/push-dev.ps1`, soft push guards on `master`/`main`, expanded `AI_PROGRESS.md`, and aligned `DEVELOPMENT.md` + `.github/copilot-instructions.md`. `push-dev.ps1` syntax OK, compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
 | 2026-12-26 | Render-Neon production recovery | `docs/progress-sync` (`fcbfde5`, merged `de720a7`) | Blocked: restore `SECRET_KEY` and correct `DATABASE_URL` | Local only | Reviewed production startup, routes, templates, dependencies, promotion workflow, and `render.yaml`. Compile, 11 Python tests, and 1 Node test pass. No application code change. |
@@ -34,6 +35,19 @@ Always update **both** the Build Progress table below **and** the Details sectio
 - **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
 
 ## Details
+
+### 2026-12-26 — Auth logic fixes & full UI/UX overhaul
+- **Branch:** `feat/auth-and-ui-overhaul` (branched from `dev` at `51074a9`).
+- **Auth & backend fixes:**
+  - `app/routes/auth.py`: Automatic role resolution from DB on credential sign-in (optional legacy `role` still respected), safe `_parse_role()` (no HTTP 500 on malformed input), whitespace-trimmed username, categorized flash messages, redirect from `GET /login` when already signed in, non-empty password checks, `db.session.get(User, user_id)`.
+  - `app/routes/admin.py`: Safe `target_level` validation, empty username/password guards, `db.get_or_404`.
+  - `app/routes/tasks.py`: Timezone-aware UTC calculation, 48h expiry countdown metadata (`expiry_label`, `expiring_soon`), empty task validation, `db.get_or_404`.
+- **UI/UX rehaul** (guided by `modern-web-guidance`, `varunk130/ai-ux-skill-library`, and `Owl-Listener/designer-skills` principles):
+  - Created shared design system `app/static/css/app.css` with semantic tokens, accessible contrast, `44px` primary touch targets, `:focus-visible` outlines, and `prefers-reduced-motion`.
+  - Rebuilt `app/templates/login.html` (split hero/form card, visible flash alerts, removed `l1`/`l2` hints, `autocomplete`/`spellcheck`/`enterkeyhint` attributes, password toggle, separate Guest button, collapsible role info `<details>`).
+  - Rebuilt `app/templates/index.html` (fixed broken nested `<form>` HTML, sticky top bar with inline desktop tabs + mobile offcanvas, summary stats row, quick-add composer, task expiry pills, empty state, reusable accessible delete confirmation modal, Superadmin reset-password modal, live password-match feedback).
+- **Updated:** `tests/test_app.py`, `USER_FLOWS.md`, `AI_PROGRESS.md`, `AI_DECISIONS.md`.
+- **Verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` (3 files / 16 tests OK); `node --test tests/service-warmup.test.mjs` (1 file / 1 test OK). Total: 4 files / 17 tests passed.
 
 ### 2026-12-26 — Fix SQLAlchemy password masking bug
 - **Branch:** `fix/sqlalchemy-url-password` (branched from `dev` at `5d180fd`).
