@@ -57,9 +57,9 @@ def create_app(test_config=None):
         database_url = flask_app.config["SQLALCHEMY_DATABASE_URI"]
         if not database_url:
             raise RuntimeError("DATABASE_URL must point to the production PostgreSQL database.")
-        flask_app.config["SQLALCHEMY_DATABASE_URI"] = str(
-            _normalize_postgresql_url(database_url)
-        )
+        flask_app.config["SQLALCHEMY_DATABASE_URI"] = _normalize_postgresql_url(
+            database_url
+        ).render_as_string(hide_password=False)
 
         if not os.environ.get("SUPERADMIN_USER") or not os.environ.get("SUPERADMIN_PASS"):
             raise RuntimeError("SUPERADMIN_USER and SUPERADMIN_PASS must be configured.")

@@ -92,6 +92,28 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertEqual(normalized.host, "db.example")
         self.assertEqual(normalized.query["sslmode"], "require")
 
+    def test_create_app_preserves_postgresql_password_in_uri(self):
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "DATABASE_URL": "postgresql://neondb_owner:real-secret-pw@db.example/neondb?sslmode=require",
+                    "SECRET_KEY": "test-secret",
+                    "SUPERADMIN_USER": "admin",
+                    "SUPERADMIN_PASS": "test-password",
+                },
+            ),
+            patch.object(db, "init_app"),
+            patch.object(db, "create_all"),
+            patch("seed.seed_database"),
+        ):
+            prod_app = create_app({"BUILD_ID": "test-build"})
+
+        uri = prod_app.config["SQLALCHEMY_DATABASE_URI"]
+        self.assertTrue(uri.startswith("postgresql+psycopg2://"))
+        self.assertIn(":real-secret-pw@", uri)
+        self.assertNotIn("***", uri)
+
 
 if __name__ == "__main__":
     unittest.main()
