@@ -9,21 +9,26 @@ Update this file on every code change that adds, removes, or changes any user-fa
 | Level | Role | Permissions |
 | --- | --- | --- |
 | `0` | Guest | View tasks only (via the **Continue as Guest (Read-only)** action on `/login`). |
-| `1` | User | View tasks, add tasks, change own password. |
+| `1` | User | Create tasks, edit/delete **own** tasks, view everyone else's tasks, change own password. Self-service signup available on `/login` (`POST /register`). |
 | `2` | Manager | Level 1 permissions plus edit/delete tasks, create Level 1 users, delete Level 1 users. |
 | `3` | Superadmin | Level 2 permissions plus create Managers (L2), delete lower-level users, reset passwords for any user. |
 
 ## Screens & Flows
 
-### 1. Sign In (`/login`)
+### 1. Sign In & Create Account (`/login`, `/register`)
 - **Template:** `app/templates/login.html` (+ shared `app/static/css/app.css`)
-- **GET `/login`:** Redirects authenticated sessions directly to `/`. Otherwise renders a split sign-in screen (brand/value panel on desktop, focused sign-in form on mobile and desktop).
+- **GET `/login`:** Redirects authenticated sessions directly to `/`. Otherwise renders a split sign-in screen with **Sign In** and **Create Account** tabs.
 - **Flash banners:** Renders categorized `error`, `success`, and `info` alerts with `role="alert"` / `role="status"` right above the form.
 - **Standard sign-in form (`POST /login`):**
   - Uses **automatic role resolution** from the database (no role dropdown required).
   - Username (`autocomplete="username"`, `spellcheck="false"`, whitespace-trimmed) + Password (`autocomplete="current-password"`, accessible show/hide toggle).
   - Missing credentials → HTTP `400` + error flash. Invalid credentials → HTTP `401` + error flash. Malformed optional `role` value → HTTP `400` + error flash.
   - No hardcoded credential hints are shown.
+- **Self-service L1 account creation (`POST /register`):**
+  - Available directly from the **Create Account** tab on `/login`.
+  - Always creates a **Level 1 (Standard User)** account server-side (ignores any client-supplied role).
+  - Validates non-empty username/password, password confirmation match (plus live client match feedback), and unique username (HTTP `409` on duplicate).
+  - Signs the new user in immediately and redirects to `/`.
 - **Guest access (`POST /login`, hidden `role=0`):** Separate secondary button **Continue as Guest (Read-only)** sets `role_level = 0`, `username = "Guest"`, and redirects to `/`.
 - **Collapsible help:** `<details>` disclosure ("How access levels work") summarizes L0–L3 permissions and password-reset guidance without cluttering the primary form.
 
@@ -39,7 +44,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Tasks tab:**
   - Quick-add task composer at top (L1+).
   - Clean row layout with author initials avatar, username, UTC timestamp, and expiry countdown pill.
-  - Inline edit form + **Save** button and modal-confirmed **Delete** button (L2+) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
+  - Inline edit form + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
   - Friendly empty state when no tasks exist.
 - **Users tab (L2+):**
   - Add Team Member form (L2 creates L1 only; L3 creates L1 or L2) with password visibility toggle.

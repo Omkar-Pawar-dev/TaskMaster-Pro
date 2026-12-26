@@ -8,7 +8,8 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-26 | Auth logic fixes & full UI/UX overhaul | `feat/auth-and-ui-overhaul` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Fixed sign-in bugs (auto role lookup from DB, rendered flash errors on `/login`, removed hardcoded `l1`/`l2` hints, guarded `int(role)` parsing, trimmed username, redirected signed-in users from `/login`, fixed broken nested `<form>` HTML in `index.html`, SQLAlchemy 2.0 `db.session.get`/`db.get_or_404`). Complete UI/UX rehaul with `app/static/css/app.css`, split sign-in screen, accessible password toggles, confirmation/reset modals, live task expiry pills, empty states, and inline desktop tabs. Compileall OK, 4 files / 17 tests passed (3 Python / 16 tests, 1 Node / 1 test). |
+| 2026-12-26 | Self-service L1 signup & own-task CRUD | `feat/l1-signup-and-task-crud` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Added `POST /register` (strictly Level 1, auto sign-in) and **Sign In / Create Account** tabs on `/login` with live password match feedback. Enabled L1 users to edit/delete their own tasks while viewing others' tasks read-only (enforced server-side and in UI). Compileall OK, 4 files / 20 tests passed (3 Python / 19 tests, 1 Node / 1 test). |
+| 2026-12-26 | Auth logic fixes & full UI/UX overhaul | `feat/auth-and-ui-overhaul` (`0f29227`, merged `70b70ff`) | Complete | Pushed to `origin/dev` (or local pending) | Fixed sign-in bugs (auto role lookup from DB, rendered flash errors on `/login`, removed hardcoded `l1`/`l2` hints, guarded `int(role)` parsing, trimmed username, redirected signed-in users from `/login`, fixed broken nested `<form>` HTML in `index.html`, SQLAlchemy 2.0 `db.session.get`/`db.get_or_404`). Complete UI/UX rehaul with `app/static/css/app.css`, split sign-in screen, accessible password toggles, confirmation/reset modals, live task expiry pills, empty states, and inline desktop tabs. Compileall OK, 4 files / 17 tests passed (3 Python / 16 tests, 1 Node / 1 test). |
 | 2026-12-26 | Fix SQLAlchemy password masking bug | `fix/sqlalchemy-url-password` (`ea3e30f`, merged `51074a9`) | Complete | Pushed to `origin/dev` (or local pending) | Root-caused Neon `password authentication failed` on Render: `str(URL)` in SQLAlchemy 2.0 masks passwords as literal `***`. Switched `app/__init__.py` to `.render_as_string(hide_password=False)` and added regression test in `tests/test_app.py`. Compileall OK, 4 files / 13 tests passed (3 Python / 12 tests, 1 Node / 1 test). |
 | 2026-12-26 | Fix promote & deploy pipeline | `fix/promote-and-deploy` (`bd2b4ca`, merged `5d180fd`) | Complete | Local only (awaiting push confirmation) | Rewrote `scripts/promote_master.py` to exclusion-based incremental sync modeled on `quiz-platform`; exported `build_id` output in `.github/workflows/ci-cd.yml` + worktree cleanup + 8m timeout; updated `scripts/verify_render_health.py` to retry while Render rolls over from the previous build (300s max). Compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
 | 2026-12-26 | Coding with Omkar workflow alignment | `chore/coding-with-omkar-alignment` (`46c4f38`, merged `59ae01d`) | Complete | Local only (awaiting push confirmation) | Moved `02f3388`/`fcbfde5` off `dev` via `docs/progress-sync` (`de720a7`); added `USER_FLOWS.md`, `scripts/push-dev.ps1`, soft push guards on `master`/`main`, expanded `AI_PROGRESS.md`, and aligned `DEVELOPMENT.md` + `.github/copilot-instructions.md`. `push-dev.ps1` syntax OK, compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
@@ -35,6 +36,17 @@ Always update **both** the Build Progress table below **and** the Details sectio
 - **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
 
 ## Details
+
+### 2026-12-26 — Self-service L1 signup & own-task CRUD
+- **Branch:** `feat/l1-signup-and-task-crud` (branched from `dev` at `70b70ff`).
+- **Backend:**
+  - `app/routes/auth.py`: Added `POST /register` creating strictly `role_level = 1` users (client role values ignored), validating empty/mismatched passwords and duplicate usernames, and signing the new user in immediately.
+  - `app/routes/tasks.py`: Added `_can_manage_task(task)` allowing L2+ on any task and L1 strictly on tasks where `task.user_id == session["user_id"]`; updated `edit_task` and `delete_task` to require Level 1 and enforce ownership.
+- **UI:**
+  - `app/templates/login.html`: Added **Sign In / Create Account** segmented tab switcher, accessible registration fields with live password match feedback, and updated L1 permissions copy.
+  - `app/templates/index.html`: Enabled inline edit/delete controls for L1 users on their own tasks only; others' tasks remain read-only.
+- **Updated:** `tests/test_app.py`, `USER_FLOWS.md`, `AI_PROGRESS.md`, `AI_DECISIONS.md`.
+- **Verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` (3 files / 19 tests OK); `node --test tests/service-warmup.test.mjs` (1 file / 1 test OK). Total: 4 files / 20 tests passed.
 
 ### 2026-12-26 — Auth logic fixes & full UI/UX overhaul
 - **Branch:** `feat/auth-and-ui-overhaul` (branched from `dev` at `51074a9`).

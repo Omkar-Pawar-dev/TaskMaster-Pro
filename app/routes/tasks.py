@@ -66,10 +66,21 @@ def add_task():
     return redirect(url_for('tasks.index'))
 
 
+def _can_manage_task(task):
+    role_level = int(session.get('role_level', 0))
+    if role_level >= 2:
+        return True
+    return role_level == 1 and task.user_id == session.get('user_id')
+
+
 @tasks_bp.route('/edit/<int:task_id>', methods=['POST'])
-@requires_level(2)
+@requires_level(1)
 def edit_task(task_id):
     task_to_edit = db.get_or_404(Todo, task_id)
+    if not _can_manage_task(task_to_edit):
+        flash("Unauthorized: you can only edit your own tasks.", "error")
+        return redirect(url_for('tasks.index'))
+
     new_content = (request.form.get('updated_task') or '').strip()
     if new_content:
         task_to_edit.task = new_content
@@ -81,9 +92,13 @@ def edit_task(task_id):
 
 
 @tasks_bp.route('/delete/<int:task_id>', methods=['POST'])
-@requires_level(2)
+@requires_level(1)
 def delete_task(task_id):
     task_to_delete = db.get_or_404(Todo, task_id)
+    if not _can_manage_task(task_to_delete):
+        flash("Unauthorized: you can only delete your own tasks.", "error")
+        return redirect(url_for('tasks.index'))
+
     db.session.delete(task_to_delete)
     db.session.commit()
     flash("Task deleted.", "info")
