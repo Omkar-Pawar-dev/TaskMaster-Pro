@@ -23,3 +23,10 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Keep Neon MCP configuration project-local in `.vscode/mcp.json` and use OAuth so no Neon API key or credential is committed.
 - Install Neon skills into `.agents/skills` with `skills-lock.json` for reproducible project-level agent guidance.
 - Keep all Neon agent tooling on `dev`; the production promotion allowlist intentionally excludes it.
+
+## 2026-12-26 — Coding with Omkar workflow alignment
+
+- Keep the existing `AI_PROGRESS.md` and `AI_DECISIONS.md` filenames to preserve history and references, while adding a dev-only `USER_FLOWS.md` and expanding `AI_PROGRESS.md` with both a Build Progress summary table and a Details section (including standing policies and future evolution items).
+- Enforce feature/fix/docs branches off `dev` merged with `--no-ff` instead of committing directly to `dev`, `master`, or `main`.
+- Provide `scripts/push-dev.ps1` for explicit, one-step-at-a-time pushes to `origin/dev`, paired with local soft push guards (`pushRemote = no-push`) on `master` and `main`.
+- Keep all workflow docs and `scripts/push-dev.ps1` strictly on `dev`; `scripts/promote_master.py` continues to exclude them from public `master`.

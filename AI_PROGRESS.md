@@ -2,15 +2,75 @@
 
 Use this log to resume multi-step engineering work across agent sessions. Keep entries short and sanitized; link to an issue or pull request instead of copying its contents.
 
-| Date | Task / reference | Status | Changes and verification |
-| --- | --- | --- | --- |
-| 2026-12-26 | Render-Neon production recovery | Blocked: restore `SECRET_KEY` and correct `DATABASE_URL` | Reviewed production app startup, models/routes, templates, runtime dependencies, promotion workflow, and `render.yaml`. Production files match `origin/master`; Render build succeeded and uses the expected master branch, Gunicorn command, and `/healthz` path. Neon CLI's pooled production URI passes read-only `SELECT 1`, while the latest Render DB log rejected its stored password. The user reports removing `SECRET_KEY`, which production startup requires. No CORS configuration or cross-origin API calls found; the only fetch is same-origin `/healthz`. Compile, 11 Python tests, and 1 Node test pass. Oregon-to-EU database placement can add latency but does not explain password rejection. No application code change. |
-| 2026-12-26 | Repository engineering workflow setup | Complete | Added CI, Copilot profiles, sanitized logs, and initial app tests; compile, 3 tests, and workflow YAML parsing passed. |
-| 2026-12-26 | Production-only deployment and branch split | Prepared; Render pending | PostgreSQL-only startup, production allowlist, free-tier Render blueprint, build-aware deployment verification, and sleep-aware forms; Python and Node tests pass. |
-| 2026-12-26 | PostgreSQL driver startup fix | Complete | Normalize PostgreSQL URL dialects to the installed psycopg2 driver; regression test passes with all 7 app tests. |
-| 2026-12-26 | Bounded Render deployment verification | Complete | Stale-build and missing-endpoint responses fail immediately; transient failures retry for at most three minutes. Health-check unit tests pass. |
-| 2026-12-26 | Project-local Neon agent setup | Complete | Added VS Code project MCP OAuth config and all seven Neon skills; Neon CLI 9.25.0, OAuth sign-in, VS Code plugin, and skill status verified; no credentials are stored in MCP config. |
+Always update **both** the Build Progress table below **and** the Details section on every completed step.
+
+## Build Progress
+
+| Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-26 | Coding with Omkar workflow alignment | `chore/coding-with-omkar-alignment` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Moved `02f3388`/`fcbfde5` off `dev` via `docs/progress-sync` (`de720a7`); added `USER_FLOWS.md`, `scripts/push-dev.ps1`, soft push guards on `master`/`main`, expanded `AI_PROGRESS.md`, and aligned `DEVELOPMENT.md` + `.github/copilot-instructions.md`. `push-dev.ps1` syntax OK, compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
+| 2026-12-26 | Render-Neon production recovery | `docs/progress-sync` (`fcbfde5`, merged `de720a7`) | Blocked: restore `SECRET_KEY` and correct `DATABASE_URL` | Local only | Reviewed production startup, routes, templates, dependencies, promotion workflow, and `render.yaml`. Compile, 11 Python tests, and 1 Node test pass. No application code change. |
+| 2026-12-26 | Project-local Neon agent setup | `dev` (`e55fccd`) | Complete | Pushed to `origin/dev` | Added VS Code project MCP OAuth config and all seven Neon skills; Neon CLI 9.25.0, OAuth sign-in, VS Code plugin, and skill status verified. |
+| 2026-12-26 | Bounded Render deployment verification | `dev` (`0043b1e`) | Complete | Pushed to `origin/dev` | Stale-build and missing-endpoint responses fail immediately; transient failures retry up to 3 minutes. Health-check unit tests pass. |
+| 2026-12-26 | PostgreSQL driver startup fix | `dev` (`9884e78`) | Complete | Pushed to `origin/dev` | Normalize PostgreSQL URL dialects to `postgresql+psycopg2`; regression test passes with all 7 app tests. |
+| 2026-12-26 | Free-tier hosting & sleep-aware forms | `dev` (`9c7b4eb`, `bf5c7b8`) | Complete; Render pending | Pushed to `origin/dev` | Free-tier Render blueprint, `/healthz` check, and sleep-aware form preflight (`service-warmup.js`); Python and Node tests pass. |
+| 2026-12-26 | Production-only deployment and branch split | `dev` (`a1a204c`) | Complete | Pushed to `origin/dev` | PostgreSQL-only startup, `scripts/promote_master.py` allowlist, CI/CD workflow, and initial tests. |
+| 2026-12-26 | README clarity and detail | `dev` (`16e32cd`, PR #1 `9620e0c`) | Complete | Pushed to `origin/dev` | Revised `Readme.md` for improved clarity and detail. |
+
+## Standing User Policies
+
+- **Plan & align first:** Do not edit source files when asked to `/plan`, `/grill-me`, or discuss changes until explicitly approved. Break work into small verifiable steps and ask 2–3 targeted multiple-choice questions for genuine ambiguities.
+- **Branching:** Never commit feature/fix/docs work directly to `dev`, `master`, or `main`. Branch off `dev`, verify, commit, and merge `--no-ff` back into `dev`.
+- **Push safety:** Never push to `origin` without explicit user permission. Push one step at a time using `.\scripts\push-dev.ps1` (with `-TargetRef <sha> -AutoConfirm` after chat approval, or run interactively).
+- **Protected production branches:** Never push `master` or `main` directly; CI/CD promotes allowlisted files from `dev` → `master`. Local soft push guards (`pushRemote = no-push`) are set on `master` and `main`.
+- **Handover docs:** Keep both the Build Progress table and Details section synced in `AI_PROGRESS.md`, record durable trade-offs in `AI_DECISIONS.md`, and update `USER_FLOWS.md` on every user-facing UI/flow change. All three remain dev-only (excluded by `scripts/promote_master.py`).
+- **Environment:** Provide Windows PowerShell 5.1-compatible commands (no `&&`/`||` chaining or assumed POSIX utilities).
+
+## Future Evolution Agenda
+
+- **Render-Neon production recovery:** Restore `SECRET_KEY` and update `DATABASE_URL` password in Render environment settings; re-verify `/healthz` after deploy. (Optional: consider matching Render/Neon regions to reduce latency.)
+- **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
+
+## Details
+
+### 2026-12-26 — Coding with Omkar workflow alignment
+- **Branch:** `chore/coding-with-omkar-alignment` (branched from `dev` at `de720a7`).
+- **Prior direct commits relocated:** Moved `02f3388` and `fcbfde5` off `dev` onto `docs/progress-sync` and merged `--no-ff` into local `dev` (`de720a7`).
+- **Files updated/added:** `scripts/push-dev.ps1`, `USER_FLOWS.md`, `AI_PROGRESS.md`, `AI_DECISIONS.md`, `DEVELOPMENT.md`, `.github/copilot-instructions.md`.
+- **Git config:** Soft push guards set (`branch.master.pushRemote = no-push`, `branch.main.pushRemote = no-push`).
+- **Verification:** `push-dev.ps1` PowerShell AST parse OK; `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` (3 files / 11 tests OK); `node --test tests/service-warmup.test.mjs` (1 file / 1 test OK). Total: 4 files / 12 tests passed.
+- **Push / promotion:** Local only until user explicitly approves pushing via `.\scripts\push-dev.ps1`.
+
+### 2026-12-26 — Render-Neon production recovery
+- **Branch / SHA:** `docs/progress-sync` (`02f3388`, `fcbfde5`), merged `--no-ff` into local `dev` (`de720a7`).
+- **Status:** Blocked — restore `SECRET_KEY` and correct `DATABASE_URL` in Render.
+- **Summary:** Reviewed production app startup, models/routes, templates, runtime dependencies, promotion workflow, and `render.yaml`. Production files match `origin/master`; Render build succeeded using the expected `master` branch, Gunicorn command, and `/healthz` path. Neon CLI's pooled production URI passes read-only `SELECT 1`, while the latest Render DB log rejected its stored password. No CORS configuration or cross-origin API calls found; the only fetch is same-origin `/healthz`. Oregon-to-EU database placement can add latency but does not explain password rejection. No application code change.
+- **Verification:** Compile, 11 Python tests, and 1 Node test pass.
+
+### 2026-12-26 — Project-local Neon agent setup
+- **Branch / SHA:** `dev` (`e55fccd`), pushed to `origin/dev`.
+- **Summary:** Added VS Code project MCP OAuth config (`.vscode/mcp.json`) and all seven Neon skills under `.agents/skills` with `skills-lock.json`. No credentials stored in MCP config.
+- **Verification:** Neon CLI 9.25.0, OAuth sign-in, VS Code plugin, and skill status verified.
+
+### 2026-12-26 — Bounded Render deployment verification
+- **Branch / SHA:** `dev` (`0043b1e`), pushed to `origin/dev`.
+- **Summary:** Updated `scripts/verify_render_health.py` so stale-build and missing-endpoint responses fail immediately, while transient network/startup/DB failures retry for at most three minutes.
+- **Verification:** Health-check unit tests pass.
+
+### 2026-12-26 — PostgreSQL driver startup fix
+- **Branch / SHA:** `dev` (`9884e78`), pushed to `origin/dev`.
+- **Summary:** Normalize accepted PostgreSQL URL dialects (`postgresql`, `postgresql+psycopg`, `postgresql+psycopg2`) to `postgresql+psycopg2` to match the installed driver.
+- **Verification:** Regression test passes with all 7 app tests.
+
+### 2026-12-26 — Free-tier hosting & sleep-aware forms
+- **Branch / SHA:** `dev` (`9c7b4eb`, `bf5c7b8`), pushed to `origin/dev`.
+- **Summary:** Configured free-tier Render blueprint (`render.yaml`) and user-friendly sleep-aware form preflight (`app/static/js/service-warmup.js`) against `/healthz`.
+- **Verification:** Python and Node tests pass.
+
+### 2026-12-26 — Production-only deployment and branch split
+- **Branch / SHA:** `dev` (`a1a204c`), pushed to `origin/dev`.
+- **Summary:** Added CI/CD workflow (`.github/workflows/ci-cd.yml`), `scripts/promote_master.py` production allowlist, PostgreSQL-only startup, Copilot instructions/profiles, and initial unit tests.
 
 ## Entry format
 
-Add one row per meaningful task with the date, issue/PR reference or short task label, status, changed areas, and verification commands/results. Do not record prompts, chat transcripts, secrets, personal data, database contents, or raw task text.
+Update **both** the Build Progress table and the Details section for each meaningful task with the date, task label, branch/commit SHA, status, push/promotion status, changed areas, and exact verification commands/counts (`X files / Y tests`). Do not record prompts, chat transcripts, secrets, personal data, database contents, or raw task text.
