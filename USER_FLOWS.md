@@ -40,13 +40,21 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Template:** `app/templates/index.html` (+ shared `app/static/css/app.css`)
 - **Auth guard:** Redirects to `/login` when `role_level` is not in session.
 - **Task ordering & deadlines:** Tasks never auto-delete. Default view is **Published** (newest first); a **Nearing Deadline** toggle (`?sort=deadline`) lists overdue and soonest-due tasks first (tasks without a deadline last). Each task displays an urgency pill: grey (no deadline / >72h left), yellow (24–72h left), orange (1–24h left), red (≤1h left or ≤24h overdue), or deep brown/black (>24h overdue).
-- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
+- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Groups** for L1+, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
 - **Summary metrics row:** Displays active task count, **Overdue** count, and current access level.
 - **Tasks tab:**
+  - Shows public tasks plus group tasks whose publisher enabled **"Also show on Public Board"** (labeled with a group badge for L1+ or `"Shared from group"` for Guests without exposing group URLs).
   - Quick-add task composer at top (L1+) with optional **Deadline** selector (No deadline / Countdown preset `1h`–`7d` or custom hours / Exact UTC date & time) and optional **Message Flare** picker (max 3 per task).
   - Clean row layout with author initials avatar, username, **approved** User Flare badge (if any), UTC timestamp, deadline urgency pill, and attached Message Flare pills.
   - Inline edit form (with `Keep deadline` default so text edits preserve `due_at`, plus clear/preset/exact options and collapsible **Flares** picker) + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
   - Friendly empty state when no tasks exist.
+- **Groups tab (L1+, completely hidden from Guests):**
+  - **Create Group** form (L2+) with name and about section; creator is automatically added as a member.
+  - **Your Groups** cards showing L1 joined groups, L2 created/joined groups, or all groups for L3, with member/task counts and **Open Group** link.
+- **Group workspace (`/groups/<id>`, L1+ authorized members/owners/L3):**
+  - Group header with `name`, `about`, creator, counts, and **Published | Nearing Deadline** sort toggle.
+  - Group task composer with deadlines, message flares (max 3), and **"Also show on Public Board"** toggle.
+  - Member list with **Add / Remove** controls (group creator L2 or L3; creator cannot be removed) and **Edit Group Details** form.
 - **Users tab (L2+):**
   - Displays a pending count badge on the tab button (desktop & mobile) when user flare requests await review.
   - **Flare Approvals Queue** card listing pending user role flare requests with optional review note, **Approve**, and **Reject** actions.
