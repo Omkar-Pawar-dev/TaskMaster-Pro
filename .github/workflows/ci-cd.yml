@@ -109,11 +109,15 @@ jobs:
       )
     needs: [test, promote-master]
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     env:
       RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
       RENDER_SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
       EXPECTED_BUILD_ID: ${{ needs.promote-master.outputs.build_id }}
     steps:
+      - name: Check out deployment scripts
+        uses: actions/checkout@v5
+
       - name: Check out production branch for a manual deploy
         if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@v5
@@ -138,19 +142,4 @@ jobs:
 
       - name: Verify live application and database
         if: env.RENDER_DEPLOY_HOOK_URL != '' && env.RENDER_SERVICE_URL != ''
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 60); do
-            response="$(curl --fail --silent --max-time 15 \
-              "$RENDER_SERVICE_URL/healthz" 2>/dev/null || true)"
-            if [ -n "$response" ] && printf '%s' "$response" | \
-              python -c 'import json, os, sys; sys.exit(0 if json.load(sys.stdin).get("build_id") == os.environ["EXPECTED_BUILD_ID"] else 1)' \
-              >/dev/null 2>&1; then
-              echo "Render is serving the expected production build and database is healthy."
-              exit 0
-            fi
-            echo "Waiting for Render build ${EXPECTED_BUILD_ID} (attempt ${attempt}/60)."
-            sleep 10
-          done
-          echo "::error::Render did not serve the expected healthy build before timeout."
-          exit 1
+        run: python scripts/verify_render_health.py
