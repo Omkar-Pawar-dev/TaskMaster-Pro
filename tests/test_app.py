@@ -6,7 +6,7 @@ from unittest.mock import patch
 from sqlalchemy import create_engine, inspect, text
 
 from app import _normalize_postgresql_url, create_app, db, ensure_schema
-from app.models import Todo, User, utc_now_naive
+from app.models import MessageFlare, Todo, User, utc_now_naive
 from app.routes.tasks import _compute_deadline_meta
 
 
@@ -376,6 +376,137 @@ class TaskMasterAppTests(unittest.TestCase):
         ensure_schema(engine)  # second run must be a no-op
         cols = {c["name"] for c in inspect(engine).get_columns("todo")}
         self.assertIn("due_at", cols)
+
+    def test_message_flare_crud_requires_l2_and_max_three_per_task(self):
+        with self.app.app_context():
+            l1 = User(username="u1", role_level=1)
+            l1.set_password("pw")
+            l2 = User(username="m2", role_level=2)
+            l2.set_password("pw")
+            db.session.add_all([l1, l2])
+            db.session.commit()
+            l1_id, l2_id = l1.id, l2.id
+
+        # L1 cannot create message flare
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "u1"
+        self.client.post("/flares/message", data={"name": "Nope", "color": "rose"})
+        with self.app.app_context():
+            self.assertEqual(MessageFlare.query.count(), 0)
+
+        # L2 creates 4 flares
+        with self.client.session_transaction() as session:
+            session["user_id"] = l2_id
+            session["role_level"] = 2
+            session["username"] = "m2"
+        for name, color in (("Urgent", "rose"), ("Backend", "indigo"), ("Docs", "sky"), ("Extra", "amber")):
+            self.client.post("/flares/message", data={"name": name, "color": color})
+        with self.app.app_context():
+            flare_ids = [f.id for f in MessageFlare.query.order_by(MessageFlare.id.asc()).all()]
+            self.assertEqual(len(flare_ids), 4)
+
+        # L1 cannot attach 4 flares to one task
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "u1"
+        self.client.post("/add", data={"new_task": "Too many flares", "flare_ids": [str(i) for i in flare_ids]})
+        with self.app.app_context():
+            self.assertEqual(Todo.query.count(), 0)
+
+        # L1 can attach 3 existing flares to their own task
+        self.client.post("/add", data={"new_task": "Three flares ok", "flare_ids": [str(i) for i in flare_ids[:3]]})
+        with self.app.app_context():
+            t = Todo.query.one()
+            self.assertEqual(len(t.flares), 3)
+
+    def test_user_flare_hidden_until_approved_and_edit_resets_to_pending(self):
+        with self.app.app_context():
+            l1 = User(username="dev1", role_level=1)
+            l1.set_password("pw")
+            l2 = User(username="mgr2", role_level=2)
+            l2.set_password("pw")
+            db.session.add_all([l1, l2])
+            db.session.commit()
+            t = Todo(task="Dev1 task", user_id=l1.id)
+            db.session.add(t)
+            db.session.commit()
+            l1_id, l2_id = l1.id, l2.id
+
+        # L1 requests a flare
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "dev1"
+        self.client.post("/flares/user/request", data={"flare_label": "QA Lead", "flare_color": "emerald"})
+
+        # Guest cannot see pending flare on public board
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        guest_html = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("QA Lead", guest_html)
+
+        # L1 cannot approve their own flare
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "dev1"
+        self.client.post(f"/flares/user/{l1_id}/approve")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l1_id).flare_status, "pending")
+
+        # L2 approves it -> now visible publicly
+        with self.client.session_transaction() as session:
+            session["user_id"] = l2_id
+            session["role_level"] = 2
+            session["username"] = "mgr2"
+        self.client.post(f"/flares/user/{l1_id}/approve", data={"review_note": "Looks good"})
+
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        guest_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("QA Lead", guest_html)
+
+        # L1 edits their flare -> resets to pending & hidden again
+        with self.client.session_transaction() as session:
+            session["user_id"] = l1_id
+            session["role_level"] = 1
+            session["username"] = "dev1"
+        self.client.post("/flares/user/request", data={"flare_label": "Staff Eng", "flare_color": "sky"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l1_id).flare_status, "pending")
+            self.assertFalse(db.session.get(User, l1_id).has_approved_flare)
+
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        guest_html = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("Staff Eng", guest_html)
+
+    def test_ensure_schema_adds_user_flare_columns_idempotently(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE user ("
+                    "id INTEGER PRIMARY KEY, "
+                    "username VARCHAR(80) NOT NULL UNIQUE, "
+                    "password_hash VARCHAR(256) NOT NULL, "
+                    "role_level INTEGER NOT NULL)"
+                )
+            )
+        ensure_schema(engine)
+        ensure_schema(engine)
+        cols = {c["name"] for c in inspect(engine).get_columns("user")}
+        for col in ("flare_label", "flare_color", "flare_status", "flare_reviewed_by_id", "flare_reviewed_at", "flare_review_note"):
+            self.assertIn(col, cols)
 
 
 class SecurityTests(unittest.TestCase):

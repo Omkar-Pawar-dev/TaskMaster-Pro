@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
-from app.models import User, Todo, utc_now_naive
+from app.models import FLARE_COLORS, MAX_FLARES_PER_TASK, MessageFlare, User, Todo, utc_now_naive
 from app import db
 from app.decorators import requires_level
 
@@ -132,6 +132,27 @@ def _parse_deadline_from_form(form, now, existing_due_at=None):
     return None, "Invalid deadline option selected."
 
 
+def _resolve_selected_flares(form):
+    """Parse up to MAX_FLARES_PER_TASK distinct MessageFlare IDs from form."""
+    raw_ids = form.getlist("flare_ids")
+    unique_ids = []
+    for raw in raw_ids:
+        try:
+            fid = int(raw)
+        except (TypeError, ValueError):
+            return None, "Invalid message flare selection."
+        if fid not in unique_ids:
+            unique_ids.append(fid)
+    if len(unique_ids) > MAX_FLARES_PER_TASK:
+        return None, f"You can attach at most {MAX_FLARES_PER_TASK} flares to a task."
+    if not unique_ids:
+        return [], None
+    flares = MessageFlare.query.filter(MessageFlare.id.in_(unique_ids)).order_by(MessageFlare.name.asc()).all()
+    if len(flares) != len(unique_ids):
+        return None, "One or more selected message flares no longer exist."
+    return flares, None
+
+
 @tasks_bp.route('/')
 def index():
     if 'role_level' not in session:
@@ -168,6 +189,15 @@ def index():
         )
 
     all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
+    message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
+    pending_flare_users = [
+        u for u in all_users if u.flare_label and u.flare_status == "pending"
+    ]
+    current_user_obj = (
+        db.session.get(User, session.get("user_id"))
+        if session.get("user_id")
+        else None
+    )
     return render_template(
         'index.html',
         tasks=tasks,
@@ -175,6 +205,11 @@ def index():
         all_users=all_users,
         sort_mode=sort_mode,
         overdue_count=overdue_count,
+        message_flares=message_flares,
+        flare_colors=FLARE_COLORS,
+        pending_flare_users=pending_flare_users,
+        current_user_obj=current_user_obj,
+        max_flares_per_task=MAX_FLARES_PER_TASK,
     )
 
 
@@ -194,7 +229,13 @@ def add_task():
         flash(err, "error")
         return redirect(url_for('tasks.index'))
 
+    selected_flares, flare_err = _resolve_selected_flares(request.form)
+    if flare_err:
+        flash(flare_err, "error")
+        return redirect(url_for('tasks.index'))
+
     new_task = Todo(task=task_content, user_id=session.get('user_id'), due_at=due_at)
+    new_task.flares = selected_flares
     db.session.add(new_task)
     db.session.commit()
     flash("Task added.", "success")
@@ -232,6 +273,13 @@ def edit_task(task_id):
             flash(err, "error")
             return redirect(url_for('tasks.index'))
         task_to_edit.due_at = due_at
+
+    if request.form.get("flares_present") == "1":
+        selected_flares, flare_err = _resolve_selected_flares(request.form)
+        if flare_err:
+            flash(flare_err, "error")
+            return redirect(url_for('tasks.index'))
+        task_to_edit.flares = selected_flares
 
     task_to_edit.task = new_content
     db.session.commit()

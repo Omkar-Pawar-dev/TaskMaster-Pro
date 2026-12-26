@@ -72,3 +72,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Replace 48-hour auto-deletion with optional `Todo.due_at` deadlines (exact UTC date/time or countdown presets) and a secondary `?sort=deadline` view so tasks never vanish unexpectedly.
 - Use an accessible 5-tier urgency pill ramp (`neutral` grey → `upcoming` yellow → `soon` orange → `due` red → `long-overdue` deep brown/black) paired with icons and plain text labels in both Light and Dark themes.
 - Add an idempotent `ensure_schema()` helper in `app/__init__.py` invoked right after `db.create_all()` so existing Neon PostgreSQL tables safely gain new columns without requiring Alembic.
+
+## 2026-12-26 — Allowlisted Message & User Flares with approval gate
+
+- Store message flares as reusable L2+-managed `MessageFlare` records attached via `todo_flare` (hard-capped at 3 per task server-side and client-side).
+- Store a single role flare per `User` with `flare_status` (`none|pending|approved|rejected`) so editing a flare immediately resets it to `pending` and hides it publicly until L2+ re-approves.
+- Restrict flare colors to a fixed allowlist (`indigo`, `emerald`, `amber`, `rose`, `sky`, `slate`) styled via CSS tokens so user input can never inject raw CSS.
