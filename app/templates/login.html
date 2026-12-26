@@ -55,11 +55,18 @@
         </section>
 
         <section class="tm-auth-panel">
-            <div class="tm-brand mb-4 d-md-none">
-                <span class="tm-brand-icon">
-                    <i class="bi bi-check2-square"></i>
-                </span>
-                <span class="fs-5">TaskMaster Pro</span>
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div class="tm-brand d-md-none">
+                    <span class="tm-brand-icon">
+                        <i class="bi bi-check2-square"></i>
+                    </span>
+                    <span class="fs-5">TaskMaster Pro</span>
+                </div>
+                <button type="button" class="tm-theme-toggle ms-auto" data-theme-toggle
+                    aria-label="Switch to dark mode" aria-pressed="false" title="Toggle theme">
+                    <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+                    <span data-theme-label>Dark</span>
+                </button>
             </div>
 
             <h2 class="h4 fw-bold mb-1" id="auth-heading">
@@ -223,7 +230,10 @@
                     <li><strong>Manager (L2):</strong> Edit/delete any task and manage L1 users.</li>
                     <li><strong>Superadmin (L3):</strong> Full workspace and password reset access.</li>
                 </ul>
-                <p class="mt-2 mb-0 small text-secondary">Forgot your password? Ask a Superadmin to reset it.</p>
+                <p class="mt-2 mb-0 small text-secondary">
+                    Protected with CSRF tokens, strict Content-Security-Policy, and HTTPS-only sessions.
+                    Forgot your password? Ask a Superadmin to reset it.
+                </p>
             </details>
         </section>
     </main>

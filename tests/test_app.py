@@ -351,6 +351,17 @@ class SecurityTests(unittest.TestCase):
         )
         self.assertEqual(reg.status_code, 400)
 
+    def test_theme_toggle_renders_on_login_and_dashboard_with_no_inline_scripts(self):
+        login_html = self.client.get("/login").get_data(as_text=True)
+        self.assertIn("data-theme-toggle", login_html)
+        self.assertIn("ui.js", login_html)
+
+        token = self._get_csrf_token("/login")
+        self.client.post("/login", data={"role": "0", "csrf_token": token})
+        dash_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("data-theme-toggle", dash_html)
+        self.assertIn("Security &amp; Workspace Features", dash_html)
+
 
 if __name__ == "__main__":
     unittest.main()

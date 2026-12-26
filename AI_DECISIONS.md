@@ -61,3 +61,8 @@ Record durable implementation and workflow decisions so future sessions can unde
 ## 2026-12-26 — Revert WhatsApp chat pivot back to TaskMaster Pro
 
 - Revert merge commit `24cce5e` (`feat/whatsapp-chat`) via a new `revert/whatsapp-chat` branch rather than force-pushing `origin/dev`, keeping the repository focused on the hardened TaskMaster Pro task board (`6b85444` baseline).
+
+## 2026-12-26 — CSP-safe Light / Dark theme toggle & updated README
+
+- Implement theme switching via Bootstrap's `data-bs-theme` attribute, semantic CSS tokens in `app/static/css/app.css`, and external event handling in `app/static/js/ui.js` (persisted in `localStorage` with `prefers-color-scheme` fallback) so no inline scripts violate the strict `Content-Security-Policy`.
+- Document the live Render deployment URL (`https://taskmaster-pro-nkbe.onrender.com/`) and all shipped security/UX capabilities in `Readme.md` as well as inside the app's Account tab and sign-in help disclosure.
