@@ -33,7 +33,7 @@ class User(db.Model):
     flare_reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     flare_reviewed_at = db.Column(db.DateTime, nullable=True)
     flare_review_note = db.Column(db.String(200), nullable=True)
-    tasks = db.relationship('Todo', backref='creator', lazy=True)
+    tasks = db.relationship('Todo', foreign_keys='Todo.user_id', backref='creator', lazy=True)
 
     @property
     def has_approved_flare(self):
@@ -97,6 +97,16 @@ class Todo(db.Model):
     due_at = db.Column(db.DateTime, nullable=True, index=True)
     group_id = db.Column(db.Integer, db.ForeignKey('group.id'), nullable=True, index=True)
     is_public = db.Column(db.Boolean, nullable=False, default=True, server_default='1')
+    # active | pending_approval | completed
+    status = db.Column(db.String(20), nullable=False, default='active', server_default='active', index=True)
+    completion_requested_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    completion_requested_at = db.Column(db.DateTime, nullable=True)
+    completed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
+    review_note = db.Column(db.String(300), nullable=True)
+
+    completion_requester = db.relationship('User', foreign_keys=[completion_requested_by_id], lazy=True)
+    completed_by_user = db.relationship('User', foreign_keys=[completed_by_id], lazy=True)
     flares = db.relationship(
         'MessageFlare',
         secondary=todo_flare,

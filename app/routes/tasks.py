@@ -154,8 +154,21 @@ def _resolve_selected_flares(form):
     return flares, None
 
 
-def build_task_items(tasks, now, sort_mode="published"):
-    """Attach deadline urgency metadata and sort tasks for Public or Group boards."""
+MAX_REVIEW_NOTE_LEN = 300
+
+
+def _can_approve_completion(task, user_id, role_level):
+    """L3 approves anything; L2+ approves public tasks; group creator L2 (or L3) approves group tasks."""
+    level = int(role_level or 0)
+    if level >= 3:
+        return True
+    if task.group_id is None:
+        return level >= 2
+    return level == 2 and task.group is not None and task.group.created_by_id == user_id
+
+
+def build_task_items(tasks, now, sort_mode="published", user_id=None, role_level=0):
+    """Attach deadline urgency metadata and approval flags, and sort tasks."""
     overdue_count = 0
     task_items = []
     for task in tasks:
@@ -169,6 +182,7 @@ def build_task_items(tasks, now, sort_mode="published"):
             "deadline_icon": meta["icon"],
             "is_overdue": meta["is_overdue"],
             "due_input_value": task.due_at.strftime("%Y-%m-%dT%H:%M") if task.due_at else "",
+            "can_approve": _can_approve_completion(task, user_id, role_level),
         })
 
     if sort_mode == "deadline":
@@ -188,33 +202,55 @@ def index():
         return redirect(url_for('auth.login'))
 
     now = utc_now_naive()
+    user_id = session.get("user_id")
+    role_level = int(session.get("role_level", 0))
     sort_mode = (request.args.get("sort") or "published").strip().lower()
     if sort_mode not in ("published", "deadline"):
         sort_mode = "published"
 
     tasks = (
         Todo.query.filter(
+            Todo.status != "completed",
             (Todo.group_id.is_(None))
-            | ((Todo.group_id.isnot(None)) & (Todo.is_public.is_(True)))
+            | ((Todo.group_id.isnot(None)) & (Todo.is_public.is_(True))),
         )
         .order_by(Todo.date_created.desc())
         .all()
     )
-    task_items, overdue_count = build_task_items(tasks, now, sort_mode)
+    task_items, overdue_count = build_task_items(
+        tasks, now, sort_mode, user_id=user_id, role_level=role_level
+    )
 
     all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
     message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
     pending_flare_users = [
         u for u in all_users if u.flare_label and u.flare_status == "pending"
     ]
-    current_user_obj = (
-        db.session.get(User, session.get("user_id"))
-        if session.get("user_id")
-        else None
+    current_user_obj = db.session.get(User, user_id) if user_id else None
+    visible_groups = get_visible_groups(user_id, role_level)
+    visible_group_ids = [g.id for g in visible_groups]
+
+    # Completed task stashes kept strictly separated: Public vs. Group
+    public_history = (
+        Todo.query.filter(Todo.status == "completed", Todo.group_id.is_(None))
+        .order_by(Todo.completed_at.desc(), Todo.id.desc())
+        .all()
     )
-    visible_groups = get_visible_groups(
-        session.get("user_id"), session.get("role_level", 0)
+    if visible_group_ids:
+        group_history = (
+            Todo.query.filter(
+                Todo.status == "completed", Todo.group_id.in_(visible_group_ids)
+            )
+            .order_by(Todo.completed_at.desc(), Todo.id.desc())
+            .all()
+        )
+    else:
+        group_history = []
+
+    pending_completion_count = sum(
+        1 for item in task_items if item["task"].status == "pending_approval"
     )
+
     return render_template(
         'index.html',
         tasks=tasks,
@@ -228,6 +264,9 @@ def index():
         current_user_obj=current_user_obj,
         max_flares_per_task=MAX_FLARES_PER_TASK,
         visible_groups=visible_groups,
+        public_history=public_history,
+        group_history=group_history,
+        pending_completion_count=pending_completion_count,
     )
 
 
@@ -355,4 +394,82 @@ def delete_task(task_id):
     db.session.commit()
     flash("Task deleted.", "info")
     return _redirect_after_task_action(gid)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/complete-request', methods=['POST'])
+@requires_level(1)
+def request_complete(task_id):
+    user_id = session.get('user_id')
+    role_level = int(session.get('role_level', 0))
+    task = db.get_or_404(Todo, task_id)
+
+    if task.group_id is not None and task.group is not None:
+        if not can_view_group(task.group, user_id, role_level):
+            flash("Unauthorized: you do not have access to this group task.", "error")
+            return redirect(url_for("tasks.index"))
+
+    if task.status == "completed":
+        flash("This task is already completed.", "info")
+        return _redirect_after_task_action(task.group_id)
+    if task.status == "pending_approval":
+        flash("This task is already awaiting completion confirmation.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    task.status = "pending_approval"
+    task.completion_requested_by_id = user_id
+    task.completion_requested_at = utc_now_naive()
+    task.review_note = None
+    db.session.commit()
+    flash("Completion requested — awaiting confirmation.", "success")
+    return _redirect_after_task_action(task.group_id)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/complete-approve', methods=['POST'])
+@requires_level(2)
+def approve_complete(task_id):
+    user_id = session.get('user_id')
+    role_level = int(session.get('role_level', 0))
+    task = db.get_or_404(Todo, task_id)
+
+    if not _can_approve_completion(task, user_id, role_level):
+        flash("Unauthorized: only L2+ (or the group creator L2) can confirm completion.", "error")
+        return _redirect_after_task_action(task.group_id)
+
+    if task.status != "pending_approval":
+        flash("Only tasks awaiting approval can be confirmed complete.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    note = (request.form.get("review_note") or "").replace("\x00", "").strip()[:MAX_REVIEW_NOTE_LEN]
+    task.status = "completed"
+    task.completed_by_id = user_id
+    task.completed_at = utc_now_naive()
+    task.review_note = note or None
+    db.session.commit()
+    flash("Task confirmed complete and archived to History.", "success")
+    return _redirect_after_task_action(task.group_id)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/complete-reject', methods=['POST'])
+@requires_level(2)
+def reject_complete(task_id):
+    user_id = session.get('user_id')
+    role_level = int(session.get('role_level', 0))
+    task = db.get_or_404(Todo, task_id)
+
+    if not _can_approve_completion(task, user_id, role_level):
+        flash("Unauthorized: only L2+ (or the group creator L2) can reject completion.", "error")
+        return _redirect_after_task_action(task.group_id)
+
+    if task.status != "pending_approval":
+        flash("Only tasks awaiting approval can be returned to active.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    note = (request.form.get("review_note") or "").replace("\x00", "").strip()[:MAX_REVIEW_NOTE_LEN]
+    task.status = "active"
+    task.completed_by_id = None
+    task.completed_at = None
+    task.review_note = note or None
+    db.session.commit()
+    flash("Completion rejected — task returned to active.", "info")
+    return _redirect_after_task_action(task.group_id)
 

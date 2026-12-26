@@ -125,11 +125,13 @@ def view_group(group_id):
 
     now = utc_now_naive()
     tasks = (
-        Todo.query.filter_by(group_id=group.id)
+        Todo.query.filter(Todo.group_id == group.id, Todo.status != "completed")
         .order_by(Todo.date_created.desc())
         .all()
     )
-    task_items, overdue_count = build_task_items(tasks, now, sort_mode)
+    task_items, overdue_count = build_task_items(
+        tasks, now, sort_mode, user_id=user_id, role_level=role_level
+    )
 
     memberships = (
         GroupMember.query.filter_by(group_id=group.id)
