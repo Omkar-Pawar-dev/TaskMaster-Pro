@@ -1,7 +1,13 @@
 from app import db
 from sqlalchemy import CheckConstraint
-from datetime import datetime
+from datetime import datetime, timezone
 from werkzeug.security import generate_password_hash, check_password_hash
+
+
+def utc_now_naive():
+    """Return current UTC time as a naive datetime for consistent DB storage."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
 
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -17,8 +23,10 @@ class User(db.Model):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
+
 class Todo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     task = db.Column(db.String(2000), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    date_created = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    date_created = db.Column(db.DateTime, default=utc_now_naive, index=True)
+    due_at = db.Column(db.DateTime, nullable=True, index=True)

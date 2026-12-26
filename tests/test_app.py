@@ -1,9 +1,13 @@
+from datetime import datetime, timedelta, timezone
 import os
 import unittest
 from unittest.mock import patch
 
-from app import _normalize_postgresql_url, create_app, db
-from app.models import Todo, User
+from sqlalchemy import create_engine, inspect, text
+
+from app import _normalize_postgresql_url, create_app, db, ensure_schema
+from app.models import Todo, User, utc_now_naive
+from app.routes.tasks import _compute_deadline_meta
 
 
 class TaskMasterAppTests(unittest.TestCase):
@@ -106,6 +110,7 @@ class TaskMasterAppTests(unittest.TestCase):
             ),
             patch.object(db, "init_app"),
             patch.object(db, "create_all"),
+            patch("app.ensure_schema"),
             patch("seed.seed_database"),
         ):
             prod_app = create_app({"BUILD_ID": "test-build"})
@@ -246,6 +251,131 @@ class TaskMasterAppTests(unittest.TestCase):
         self.client.post(f"/delete/{alice_task_id}")
         with self.app.app_context():
             self.assertIsNone(db.session.get(Todo, alice_task_id))
+
+    def test_old_tasks_are_not_auto_deleted_after_48_hours(self):
+        with self.app.app_context():
+            user = User(username="keeper", role_level=1)
+            user.set_password("pw")
+            db.session.add(user)
+            db.session.commit()
+            old_task = Todo(
+                task="Five days old task",
+                user_id=user.id,
+                date_created=utc_now_naive() - timedelta(days=5),
+            )
+            db.session.add(old_task)
+            db.session.commit()
+            user_id = user.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = user_id
+            session["role_level"] = 1
+            session["username"] = "keeper"
+
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Five days old task", html)
+        with self.app.app_context():
+            self.assertEqual(Todo.query.count(), 1)
+
+    def test_deadline_preset_exact_and_edit_keep_clear(self):
+        with self.app.app_context():
+            user = User(username="planner", role_level=1)
+            user.set_password("pw")
+            db.session.add(user)
+            db.session.commit()
+            user_id = user.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = user_id
+            session["role_level"] = 1
+            session["username"] = "planner"
+
+        # Add with preset countdown
+        self.client.post(
+            "/add",
+            data={"new_task": "Preset task", "deadline_mode": "preset", "deadline_preset": "6h"},
+        )
+        # Add with exact UTC datetime
+        self.client.post(
+            "/add",
+            data={
+                "new_task": "Exact task",
+                "deadline_mode": "exact",
+                "deadline_exact": "2030-01-15T14:30",
+            },
+        )
+        with self.app.app_context():
+            preset_task = Todo.query.filter_by(task="Preset task").one()
+            exact_task = Todo.query.filter_by(task="Exact task").one()
+            self.assertIsNotNone(preset_task.due_at)
+            self.assertEqual(exact_task.due_at, datetime(2030, 1, 15, 14, 30))
+            exact_id = exact_task.id
+
+        # Editing text with deadline_mode=keep preserves due_at
+        self.client.post(
+            f"/edit/{exact_id}",
+            data={"updated_task": "Exact task updated", "deadline_mode": "keep"},
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, exact_id).due_at, datetime(2030, 1, 15, 14, 30))
+
+        # Clearing deadline sets due_at to None
+        self.client.post(
+            f"/edit/{exact_id}",
+            data={"updated_task": "Exact task cleared", "deadline_mode": "none"},
+        )
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Todo, exact_id).due_at)
+
+    def test_deadline_urgency_tiers_and_sort_view(self):
+        now = datetime(2026, 12, 26, 12, 0, 0)
+        self.assertEqual(_compute_deadline_meta(None, now)["tier"], "neutral")
+        self.assertEqual(_compute_deadline_meta(now + timedelta(days=5), now)["tier"], "neutral")
+        self.assertEqual(_compute_deadline_meta(now + timedelta(days=2), now)["tier"], "upcoming")
+        self.assertEqual(_compute_deadline_meta(now + timedelta(hours=5), now)["tier"], "soon")
+        self.assertEqual(_compute_deadline_meta(now + timedelta(minutes=30), now)["tier"], "due")
+        self.assertEqual(_compute_deadline_meta(now - timedelta(hours=3), now)["tier"], "due")
+        self.assertEqual(_compute_deadline_meta(now - timedelta(hours=30), now)["tier"], "long-overdue")
+
+        with self.app.app_context():
+            user = User(username="sorter", role_level=1)
+            user.set_password("pw")
+            db.session.add(user)
+            db.session.commit()
+            current = utc_now_naive()
+            t_none = Todo(task="No deadline task", user_id=user.id, due_at=None)
+            t_later = Todo(task="Later task", user_id=user.id, due_at=current + timedelta(days=10))
+            t_overdue = Todo(task="Long overdue task", user_id=user.id, due_at=current - timedelta(days=2))
+            db.session.add_all([t_none, t_later, t_overdue])
+            db.session.commit()
+            user_id = user.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = user_id
+            session["role_level"] = 1
+            session["username"] = "sorter"
+
+        html = self.client.get("/?sort=deadline").get_data(as_text=True)
+        self.assertLess(html.index("Long overdue task"), html.index("Later task"))
+        self.assertLess(html.index("Later task"), html.index("No deadline task"))
+        self.assertIn("is-long-overdue", html)
+
+    def test_ensure_schema_is_idempotent_on_legacy_todo_table(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE todo ("
+                    "id INTEGER PRIMARY KEY, "
+                    "task VARCHAR(2000) NOT NULL, "
+                    "user_id INTEGER NOT NULL, "
+                    "date_created DATETIME)"
+                )
+            )
+        ensure_schema(engine)
+        ensure_schema(engine)  # second run must be a no-op
+        cols = {c["name"] for c in inspect(engine).get_columns("todo")}
+        self.assertIn("due_at", cols)
 
 
 class SecurityTests(unittest.TestCase):

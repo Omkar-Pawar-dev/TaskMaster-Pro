@@ -39,13 +39,13 @@ Update this file on every code change that adds, removes, or changes any user-fa
 ### 3. Main Task Dashboard (`/`)
 - **Template:** `app/templates/index.html` (+ shared `app/static/css/app.css`)
 - **Auth guard:** Redirects to `/login` when `role_level` is not in session.
-- **Auto-cleanup:** Deletes tasks older than 48 hours before rendering (newest first), and computes live expiry pills (`Xh left` / `Xm left`, highlighted warning when `< 6h` left).
+- **Task ordering & deadlines:** Tasks never auto-delete. Default view is **Published** (newest first); a **Nearing Deadline** toggle (`?sort=deadline`) lists overdue and soonest-due tasks first (tasks without a deadline last). Each task displays an urgency pill: grey (no deadline / >72h left), yellow (24–72h left), orange (1–24h left), red (≤1h left or ≤24h overdue), or deep brown/black (>24h overdue).
 - **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**), a **Light / Dark theme toggle**, and a slide-over offcanvas menu on mobile.
-- **Summary metrics row:** Displays active task count, 48-hour auto-expiry policy, and current access level.
+- **Summary metrics row:** Displays active task count, **Overdue** count, and current access level.
 - **Tasks tab:**
-  - Quick-add task composer at top (L1+).
-  - Clean row layout with author initials avatar, username, UTC timestamp, and expiry countdown pill.
-  - Inline edit form + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
+  - Quick-add task composer at top (L1+) with optional **Deadline** selector (No deadline / Countdown preset `1h`–`7d` or custom hours / Exact UTC date & time).
+  - Clean row layout with author initials avatar, username, UTC timestamp, and deadline urgency pill.
+  - Inline edit form (with `Keep deadline` default so text edits preserve `due_at`, plus clear/preset/exact options) + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
   - Friendly empty state when no tasks exist.
 - **Users tab (L2+):**
   - Add Team Member form (L2 creates L1 only; L3 creates L1 or L2) with password visibility toggle.
@@ -54,7 +54,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Identity summary card with initials avatar and role badge.
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
   - Read-only notice + **Sign in with an account** link for Guests (L0).
-  - **Security & Workspace Features** card summarizing L1 signup/owner CRUD, auto role resolution, 48h auto-expiry, theme toggle, CSRF/CSP/HTTPS hardening, and sleep-aware preflight.
+  - **Security & Workspace Features** card summarizing L1 signup/owner CRUD, auto role resolution, optional task deadlines with Nearing Deadline view & urgency badges, theme toggle, CSRF/CSP/HTTPS hardening, and sleep-aware preflight.
 
 ### 4. Health Check & Sleep-Aware Form Submission
 - **GET `/healthz`:** Executes `SELECT 1` against PostgreSQL. Returns `{"status": "ok", "build_id": "..."}` (`200`) or `{"status": "unhealthy"}` (`503`).
