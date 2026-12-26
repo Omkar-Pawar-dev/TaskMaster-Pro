@@ -78,3 +78,8 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Store message flares as reusable L2+-managed `MessageFlare` records attached via `todo_flare` (hard-capped at 3 per task server-side and client-side).
 - Store a single role flare per `User` with `flare_status` (`none|pending|approved|rejected`) so editing a flare immediately resets it to `pending` and hides it publicly until L2+ re-approves.
 - Restrict flare colors to a fixed allowlist (`indigo`, `emerald`, `amber`, `rose`, `sky`, `slate`) styled via CSS tokens so user input can never inject raw CSS.
+
+## 2026-12-26 — Scoped Groups hidden from Guests with selective public sharing
+
+- Gate all group routes with `@requires_level(1)` and hide the **Groups** tab completely from Guests (L0); enforce `can_view_group()` and `can_manage_group()` server-side so L1 only sees joined groups and L2 can only edit/manage groups they created (L3 can manage all).
+- Store `Todo.group_id` (nullable) and `Todo.is_public` (default `True`) so group tasks remain private unless the publisher opts into **"Also show on Public Board"**. Keep safe group deletion for Phase 5.

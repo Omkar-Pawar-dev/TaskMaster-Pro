@@ -6,7 +6,7 @@ from unittest.mock import patch
 from sqlalchemy import create_engine, inspect, text
 
 from app import _normalize_postgresql_url, create_app, db, ensure_schema
-from app.models import MessageFlare, Todo, User, utc_now_naive
+from app.models import Group, GroupMember, MessageFlare, Todo, User, utc_now_naive
 from app.routes.tasks import _compute_deadline_meta
 
 
@@ -507,6 +507,111 @@ class TaskMasterAppTests(unittest.TestCase):
         cols = {c["name"] for c in inspect(engine).get_columns("user")}
         for col in ("flare_label", "flare_color", "flare_status", "flare_reviewed_by_id", "flare_reviewed_at", "flare_review_note"):
             self.assertIn(col, cols)
+
+    def test_groups_hidden_from_guests_and_scoped_by_membership(self):
+        with self.app.app_context():
+            mgr1 = User(username="mgr1", role_level=2)
+            mgr1.set_password("pw")
+            mgr2 = User(username="mgr2", role_level=2)
+            mgr2.set_password("pw")
+            l1_in = User(username="l1_in", role_level=1)
+            l1_in.set_password("pw")
+            l1_out = User(username="l1_out", role_level=1)
+            l1_out.set_password("pw")
+            db.session.add_all([mgr1, mgr2, l1_in, l1_out])
+            db.session.commit()
+            mgr1_id, mgr2_id, l1_in_id, l1_out_id = mgr1.id, mgr2.id, l1_in.id, l1_out.id
+
+        # Guest cannot see Groups tab or create groups
+        with self.client.session_transaction() as session:
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        guest_html = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("groups-tab", guest_html)
+
+        # mgr1 creates a group and adds l1_in
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = mgr1_id
+            session["role_level"] = 2
+            session["username"] = "mgr1"
+        self.client.post("/groups", data={"name": "Alpha", "about": "Core team"})
+        with self.app.app_context():
+            g = Group.query.filter_by(name="Alpha").one()
+            gid = g.id
+        self.client.post(f"/groups/{gid}/members/add", data={"user_id": str(l1_in_id)})
+
+        # Guest blocked from /groups/<id>
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        res_guest = self.client.get(f"/groups/{gid}")
+        self.assertEqual(res_guest.status_code, 302)
+
+        # l1_out cannot view Alpha
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = l1_out_id
+            session["role_level"] = 1
+            session["username"] = "l1_out"
+        out_dash = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn(f"/groups/{gid}", out_dash)
+        self.assertEqual(self.client.get(f"/groups/{gid}").status_code, 302)
+
+        # l1_in can view Alpha and add a private task + a publicly shared task
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = l1_in_id
+            session["role_level"] = 1
+            session["username"] = "l1_in"
+        self.assertEqual(self.client.get(f"/groups/{gid}").status_code, 200)
+        self.client.post("/add", data={"new_task": "Secret group task", "group_id": str(gid), "return_to": "group"})
+        self.client.post(
+            "/add",
+            data={"new_task": "Shared group task", "group_id": str(gid), "is_public": "1", "return_to": "group"},
+        )
+
+        # Public board shows shared group task, hides secret group task
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["role_level"] = 0
+            session["username"] = "Guest"
+        pub_html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Shared group task", pub_html)
+        self.assertNotIn("Secret group task", pub_html)
+        self.assertNotIn(f"/groups/{gid}", pub_html)
+
+        # mgr2 (another L2, not creator/member) cannot edit Alpha or remove members
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = mgr2_id
+            session["role_level"] = 2
+            session["username"] = "mgr2"
+        self.client.post(f"/groups/{gid}/edit", data={"name": "Hijacked", "about": "No"})
+        self.client.post(f"/groups/{gid}/members/remove/{l1_in_id}")
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Group, gid).name, "Alpha")
+            self.assertIsNotNone(GroupMember.query.filter_by(group_id=gid, user_id=l1_in_id).first())
+
+    def test_ensure_schema_adds_group_columns_to_todo(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE todo ("
+                    "id INTEGER PRIMARY KEY, "
+                    "task VARCHAR(2000) NOT NULL, "
+                    "user_id INTEGER NOT NULL, "
+                    "date_created DATETIME)"
+                )
+            )
+        ensure_schema(engine)
+        ensure_schema(engine)
+        cols = {c["name"] for c in inspect(engine).get_columns("todo")}
+        self.assertIn("due_at", cols)
+        self.assertIn("group_id", cols)
+        self.assertIn("is_public", cols)
 
 
 class SecurityTests(unittest.TestCase):

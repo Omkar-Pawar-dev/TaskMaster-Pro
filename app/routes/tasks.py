@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
-from app.models import FLARE_COLORS, MAX_FLARES_PER_TASK, MessageFlare, User, Todo, utc_now_naive
+from app.models import FLARE_COLORS, MAX_FLARES_PER_TASK, Group, MessageFlare, User, Todo, utc_now_naive
+from app.routes.groups import can_view_group, get_visible_groups
 from app import db
 from app.decorators import requires_level
 
@@ -153,17 +154,8 @@ def _resolve_selected_flares(form):
     return flares, None
 
 
-@tasks_bp.route('/')
-def index():
-    if 'role_level' not in session:
-        return redirect(url_for('auth.login'))
-
-    now = utc_now_naive()
-    sort_mode = (request.args.get("sort") or "published").strip().lower()
-    if sort_mode not in ("published", "deadline"):
-        sort_mode = "published"
-
-    tasks = Todo.query.order_by(Todo.date_created.desc()).all()
+def build_task_items(tasks, now, sort_mode="published"):
+    """Attach deadline urgency metadata and sort tasks for Public or Group boards."""
     overdue_count = 0
     task_items = []
     for task in tasks:
@@ -187,6 +179,28 @@ def index():
                 -item["task"].id,
             )
         )
+    return task_items, overdue_count
+
+
+@tasks_bp.route('/')
+def index():
+    if 'role_level' not in session:
+        return redirect(url_for('auth.login'))
+
+    now = utc_now_naive()
+    sort_mode = (request.args.get("sort") or "published").strip().lower()
+    if sort_mode not in ("published", "deadline"):
+        sort_mode = "published"
+
+    tasks = (
+        Todo.query.filter(
+            (Todo.group_id.is_(None))
+            | ((Todo.group_id.isnot(None)) & (Todo.is_public.is_(True)))
+        )
+        .order_by(Todo.date_created.desc())
+        .all()
+    )
+    task_items, overdue_count = build_task_items(tasks, now, sort_mode)
 
     all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
     message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
@@ -197,6 +211,9 @@ def index():
         db.session.get(User, session.get("user_id"))
         if session.get("user_id")
         else None
+    )
+    visible_groups = get_visible_groups(
+        session.get("user_id"), session.get("role_level", 0)
     )
     return render_template(
         'index.html',
@@ -210,43 +227,78 @@ def index():
         pending_flare_users=pending_flare_users,
         current_user_obj=current_user_obj,
         max_flares_per_task=MAX_FLARES_PER_TASK,
+        visible_groups=visible_groups,
     )
+
+
+def _redirect_after_task_action(group_id=None):
+    if group_id and request.form.get("return_to") == "group":
+        return redirect(url_for("groups.view_group", group_id=group_id))
+    return redirect(url_for("tasks.index"))
 
 
 @tasks_bp.route('/add', methods=['POST'])
 @requires_level(1)
 def add_task():
+    raw_group_id = (request.form.get("group_id") or "").strip()
+    target_group = None
+    if raw_group_id:
+        try:
+            gid = int(raw_group_id)
+        except (TypeError, ValueError):
+            flash("Invalid group selection.", "error")
+            return redirect(url_for("tasks.index"))
+        target_group = db.session.get(Group, gid)
+        if not target_group or not can_view_group(
+            target_group, session.get("user_id"), session.get("role_level", 0)
+        ):
+            flash("Unauthorized: you do not have access to this group.", "error")
+            return redirect(url_for("tasks.index"))
+
     task_content = (request.form.get('new_task') or '').replace('\x00', '').strip()
     if not task_content:
         flash("Please enter a task description.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(target_group.id if target_group else None)
     if len(task_content) > 2000:
         flash("Task description must be 2000 characters or fewer.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(target_group.id if target_group else None)
 
     due_at, err = _parse_deadline_from_form(request.form, utc_now_naive())
     if err:
         flash(err, "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(target_group.id if target_group else None)
 
     selected_flares, flare_err = _resolve_selected_flares(request.form)
     if flare_err:
         flash(flare_err, "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(target_group.id if target_group else None)
 
-    new_task = Todo(task=task_content, user_id=session.get('user_id'), due_at=due_at)
+    is_public = True if target_group is None else (request.form.get("is_public") == "1")
+    new_task = Todo(
+        task=task_content,
+        user_id=session.get('user_id'),
+        due_at=due_at,
+        group_id=target_group.id if target_group else None,
+        is_public=is_public,
+    )
     new_task.flares = selected_flares
     db.session.add(new_task)
     db.session.commit()
     flash("Task added.", "success")
-    return redirect(url_for('tasks.index'))
+    return _redirect_after_task_action(target_group.id if target_group else None)
 
 
 def _can_manage_task(task):
     role_level = int(session.get('role_level', 0))
+    user_id = session.get('user_id')
+    if role_level >= 3:
+        return True
+    if task.group_id is not None and task.group is not None:
+        if not can_view_group(task.group, user_id, role_level):
+            return False
     if role_level >= 2:
         return True
-    return role_level == 1 and task.user_id == session.get('user_id')
+    return role_level == 1 and task.user_id == user_id
 
 
 @tasks_bp.route('/edit/<int:task_id>', methods=['POST'])
@@ -255,15 +307,15 @@ def edit_task(task_id):
     task_to_edit = db.get_or_404(Todo, task_id)
     if not _can_manage_task(task_to_edit):
         flash("Unauthorized: you can only edit your own tasks.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(task_to_edit.group_id)
 
     new_content = (request.form.get('updated_task') or '').replace('\x00', '').strip()
     if not new_content:
         flash("Task description cannot be empty.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(task_to_edit.group_id)
     if len(new_content) > 2000:
         flash("Task description must be 2000 characters or fewer.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(task_to_edit.group_id)
 
     if "deadline_mode" in request.form:
         due_at, err = _parse_deadline_from_form(
@@ -271,20 +323,23 @@ def edit_task(task_id):
         )
         if err:
             flash(err, "error")
-            return redirect(url_for('tasks.index'))
+            return _redirect_after_task_action(task_to_edit.group_id)
         task_to_edit.due_at = due_at
 
     if request.form.get("flares_present") == "1":
         selected_flares, flare_err = _resolve_selected_flares(request.form)
         if flare_err:
             flash(flare_err, "error")
-            return redirect(url_for('tasks.index'))
+            return _redirect_after_task_action(task_to_edit.group_id)
         task_to_edit.flares = selected_flares
+
+    if task_to_edit.group_id is not None and request.form.get("is_public_present") == "1":
+        task_to_edit.is_public = request.form.get("is_public") == "1"
 
     task_to_edit.task = new_content
     db.session.commit()
     flash("Task updated.", "success")
-    return redirect(url_for('tasks.index'))
+    return _redirect_after_task_action(task_to_edit.group_id)
 
 
 @tasks_bp.route('/delete/<int:task_id>', methods=['POST'])
@@ -293,10 +348,11 @@ def delete_task(task_id):
     task_to_delete = db.get_or_404(Todo, task_id)
     if not _can_manage_task(task_to_delete):
         flash("Unauthorized: you can only delete your own tasks.", "error")
-        return redirect(url_for('tasks.index'))
+        return _redirect_after_task_action(task_to_delete.group_id)
 
+    gid = task_to_delete.group_id
     db.session.delete(task_to_delete)
     db.session.commit()
     flash("Task deleted.", "info")
-    return redirect(url_for('tasks.index'))
+    return _redirect_after_task_action(gid)
 

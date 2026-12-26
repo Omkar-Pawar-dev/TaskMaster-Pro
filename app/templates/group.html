@@ -1,0 +1,356 @@
+{% set role_level = session.get('role_level', 0)|int %}
+{% set role_name = 'Superadmin' if role_level == 3 else ('Manager' if role_level == 2 else ('User' if role_level == 1 else 'Guest')) %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ group.name }} · Groups · TaskMaster Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+
+<body>
+    <!-- Top App Bar -->
+    <header class="tm-navbar">
+        <div class="container py-2 py-md-3 d-flex align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2 gap-md-3 min-w-0">
+                <a class="tm-brand" href="{{ url_for('tasks.index') }}">
+                    <span class="tm-brand-icon" aria-hidden="true">
+                        <i class="bi bi-check2-square"></i>
+                    </span>
+                    <span class="d-none d-sm-inline">TaskMaster Pro</span>
+                </a>
+                <a href="{{ url_for('tasks.index') }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Board
+                </a>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="tm-role-badge tm-role-{{ role_level }} d-none d-sm-inline-flex">
+                    <i class="bi bi-circle-fill" style="font-size: 0.45rem;" aria-hidden="true"></i>
+                    {{ role_name }} · {{ session['username'] }}
+                </span>
+                <button type="button" class="tm-theme-toggle" data-theme-toggle
+                    aria-label="Switch to dark mode" aria-pressed="false" title="Toggle theme">
+                    <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+                    <span class="d-none d-lg-inline" data-theme-label>Dark</span>
+                </button>
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-secondary fw-semibold">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    <span class="d-none d-md-inline ms-1">Sign out</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-4">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        {% set alert_class = 'tm-alert-error' if category == 'error' else ('tm-alert-success' if category == 'success' else 'tm-alert-info') %}
+        {% set icon_class = 'bi-exclamation-circle-fill' if category == 'error' else ('bi-check-circle-fill' if category == 'success' else 'bi-info-circle-fill') %}
+        <div class="alert {{ alert_class }} alert-dismissible fade show py-2 px-3 mb-3"
+            role="{{ 'alert' if category == 'error' else 'status' }}"
+            aria-live="{{ 'assertive' if category == 'error' else 'polite' }}">
+            <i class="bi {{ icon_class }} flex-shrink-0 mt-1" aria-hidden="true"></i>
+            <div class="flex-grow-1">{{ message }}</div>
+            <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
+
+        <!-- Group Header & About -->
+        <div class="tm-card p-4 mb-4">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h1 class="h4 fw-bold mb-0">{{ group.name }}</h1>
+                        {% if can_manage %}
+                        <span class="badge text-bg-primary">Manager Access</span>
+                        {% else %}
+                        <span class="badge text-bg-secondary">Member</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-secondary mb-2">{{ group.about or 'No about description added yet.' }}</p>
+                    <div class="small text-secondary">
+                        Created by <strong>{{ group.creator.username }}</strong>
+                        <span class="mx-1">·</span>
+                        {{ memberships|length }} member{{ '' if memberships|length == 1 else 's' }}
+                        <span class="mx-1">·</span>
+                        {{ task_items|length }} task{{ '' if task_items|length == 1 else 's' }}
+                        {% if overdue_count %}
+                        <span class="mx-1">·</span>
+                        <span class="text-danger fw-semibold">{{ overdue_count }} overdue</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="tm-sort-group" role="group" aria-label="Sort group tasks">
+                    <a href="{{ url_for('groups.view_group', group_id=group.id, sort='published') }}"
+                        class="tm-sort-link {% if sort_mode != 'deadline' %}active{% endif %}">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i> Published
+                    </a>
+                    <a href="{{ url_for('groups.view_group', group_id=group.id, sort='deadline') }}"
+                        class="tm-sort-link {% if sort_mode == 'deadline' %}active{% endif %}">
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i> Nearing Deadline
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Group Tasks Column -->
+            <div class="col-lg-8">
+                <div class="tm-card overflow-hidden">
+                    <div class="p-3 p-md-4 border-bottom">
+                        <h2 class="h6 fw-bold mb-0">Group Tasks</h2>
+                        <p class="small text-secondary mb-0">Hidden from Guests. Publishers can optionally share tasks onto the Public Board.</p>
+                    </div>
+
+                    <div class="p-3 p-md-4 border-bottom" style="background: var(--tm-surface-subtle);">
+                        <form action="{{ url_for('tasks.add_task') }}" method="POST" class="d-flex flex-column gap-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="group_id" value="{{ group.id }}">
+                            <input type="hidden" name="return_to" value="group">
+                            <div class="d-flex flex-column flex-sm-row gap-2">
+                                <label for="groupTaskInput" class="visually-hidden">New group task description</label>
+                                <input type="text" id="groupTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
+                                    placeholder="Add a task for {{ group.name }}..." maxlength="2000" required>
+                                <button class="btn btn-tm-primary px-4 flex-shrink-0" type="submit">
+                                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Add Task
+                                </button>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3 pt-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2" data-deadline-group>
+                                    <label for="groupDeadlineMode" class="small fw-semibold text-secondary mb-0">
+                                        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Deadline:
+                                    </label>
+                                    <select id="groupDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto bg-white" data-deadline-mode>
+                                        <option value="none" selected>No deadline</option>
+                                        <option value="preset">Countdown preset</option>
+                                        <option value="exact">Date &amp; time (UTC)</option>
+                                    </select>
+                                    <select name="deadline_preset" class="form-select form-select-sm w-auto bg-white d-none" data-deadline-preset>
+                                        <option value="1h">In 1 hour</option>
+                                        <option value="6h">In 6 hours</option>
+                                        <option value="24h" selected>In 24 hours</option>
+                                        <option value="3d">In 3 days</option>
+                                        <option value="7d">In 7 days</option>
+                                        <option value="custom">Custom hours…</option>
+                                    </select>
+                                    <input type="number" name="deadline_custom_hours" class="form-control form-control-sm bg-white d-none"
+                                        style="max-width: 120px;" min="0.25" max="8760" step="0.25" placeholder="Hours" data-deadline-custom>
+                                    <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none" data-deadline-exact>
+                                </div>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="newTaskIsPublic" name="is_public" value="1">
+                                    <label class="form-check-label small fw-semibold text-secondary" for="newTaskIsPublic">
+                                        Also show on Public Board
+                                    </label>
+                                </div>
+                            </div>
+                            {% if message_flares %}
+                            <div class="d-flex flex-wrap align-items-center gap-2 pt-1" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
+                                <span class="small fw-semibold text-secondary">
+                                    <i class="bi bi-tags me-1" aria-hidden="true"></i>Flares
+                                    <span class="fw-normal" data-flare-count>(0/{{ max_flares_per_task }})</span>:
+                                </span>
+                                {% for flare in message_flares %}
+                                <label class="tm-flare-check">
+                                    <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox">
+                                    <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </form>
+                    </div>
+
+                    {% if task_items %}
+                    <div role="list" aria-label="Group tasks">
+                        {% for item in task_items %}
+                        {% set task = item.task %}
+                        {% set can_manage_task = role_level >= 2 or (role_level == 1 and task.user_id == session.get('user_id')) %}
+                        <div class="tm-task-row" role="listitem">
+                            {% if can_manage_task %}
+                            <form action="{{ url_for('tasks.edit_task', task_id=task.id) }}" method="POST" class="tm-task-edit-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="return_to" value="group">
+                                <input type="hidden" name="is_public_present" value="1">
+                                <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                    <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <input type="text" name="updated_task" value="{{ task.task }}" class="tm-task-input" maxlength="2000" required>
+                                        <div class="tm-task-meta">
+                                            <span class="fw-medium">{{ task.creator.username }}</span>
+                                            {% if task.creator.has_approved_flare %}
+                                            <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                                <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
+                                            </span>
+                                            {% endif %}
+                                            {% if task.is_public %}
+                                            <span class="badge text-bg-info">Publicly shared</span>
+                                            {% endif %}
+                                            <span aria-hidden="true">·</span>
+                                            <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
+                                            <span class="tm-deadline-pill is-{{ item.deadline_tier }}">
+                                                <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
+                                            </span>
+                                            {% for flare in task.flares %}
+                                            <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
+                                            <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" data-deadline-mode>
+                                                <option value="keep" selected>Keep deadline</option>
+                                                <option value="none">Clear deadline</option>
+                                                <option value="preset">Set countdown</option>
+                                                <option value="exact">Set date &amp; time</option>
+                                            </select>
+                                            <select name="deadline_preset" class="form-select form-select-sm w-auto tm-inline-select d-none" data-deadline-preset>
+                                                <option value="1h">1h</option>
+                                                <option value="6h">6h</option>
+                                                <option value="24h" selected>24h</option>
+                                                <option value="3d">3d</option>
+                                                <option value="7d">7d</option>
+                                                <option value="custom">Custom…</option>
+                                            </select>
+                                            <input type="number" name="deadline_custom_hours" class="form-control form-control-sm tm-inline-select d-none"
+                                                style="max-width: 110px;" min="0.25" max="8760" step="0.25" placeholder="Hours" data-deadline-custom>
+                                            <input type="datetime-local" name="deadline_exact" value="{{ item.due_input_value }}"
+                                                class="form-control form-control-sm w-auto tm-inline-select d-none" data-deadline-exact>
+                                            <div class="form-check form-switch mb-0 ms-1">
+                                                <input class="form-check-input" type="checkbox" role="switch" id="pub-{{ task.id }}" name="is_public" value="1" {% if task.is_public %}checked{% endif %}>
+                                                <label class="form-check-label small text-secondary" for="pub-{{ task.id }}">Public</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-sm-2">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">Save</button>
+                                </div>
+                            </form>
+                            <form action="{{ url_for('tasks.delete_task', task_id=task.id) }}" method="POST" class="flex-shrink-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="return_to" value="group">
+                                <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold" aria-label="Delete task {{ task.id }}">
+                                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            {% else %}
+                            <div class="d-flex align-items-start gap-2 flex-grow-1 min-w-0">
+                                <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="px-2 py-1 fw-medium text-break">{{ task.task }}</div>
+                                    <div class="tm-task-meta">
+                                        <span class="fw-medium">{{ task.creator.username }}</span>
+                                        {% if task.creator.has_approved_flare %}
+                                        <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                                            <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
+                                        </span>
+                                        {% endif %}
+                                        {% if task.is_public %}
+                                        <span class="badge text-bg-info">Publicly shared</span>
+                                        {% endif %}
+                                        <span aria-hidden="true">·</span>
+                                        <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
+                                        <span class="tm-deadline-pill is-{{ item.deadline_tier }}">
+                                            <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
+                                        </span>
+                                        {% for flare in task.flares %}
+                                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="tm-empty-state">
+                        <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-clipboard-check"></i></div>
+                        <h3 class="h6 fw-bold text-dark mb-1">No tasks in this group yet</h3>
+                        <p class="small mb-0">Add the first task above to get the team moving.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Members & Management Column -->
+            <div class="col-lg-4">
+                <div class="tm-card p-4 mb-4">
+                    <h2 class="h6 fw-bold mb-3">Members ({{ memberships|length }})</h2>
+                    <div class="d-flex flex-column gap-2 mb-3">
+                        {% for m in memberships %}
+                        <div class="d-flex align-items-center justify-content-between gap-2 py-1 border-bottom" style="border-color: var(--tm-border) !important;">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <span class="tm-avatar" style="width: 28px; height: 28px; font-size: 0.7rem;" aria-hidden="true">{{ m.user.username[:2] }}</span>
+                                <span class="small fw-semibold text-truncate">{{ m.user.username }}</span>
+                                {% if m.user_id == group.created_by_id %}
+                                <span class="badge text-bg-primary">Owner</span>
+                                {% endif %}
+                            </div>
+                            {% if can_manage and m.user_id != group.created_by_id %}
+                            <form action="{{ url_for('groups.remove_member', group_id=group.id, member_user_id=m.user_id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-link text-danger p-0" aria-label="Remove {{ m.user.username }}">
+                                    <i class="bi bi-person-dash" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if can_manage and available_users %}
+                    <form action="{{ url_for('groups.add_member', group_id=group.id) }}" method="POST" class="d-flex gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <select name="user_id" class="form-select form-select-sm flex-grow-1" aria-label="Add user to group">
+                            {% for u in available_users %}
+                            <option value="{{ u.id }}">{{ u.username }} (L{{ u.role_level }})</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Add</button>
+                    </form>
+                    {% endif %}
+                </div>
+
+                {% if can_manage %}
+                <div class="tm-card p-4">
+                    <h2 class="h6 fw-bold mb-3">Edit Group Details</h2>
+                    <form action="{{ url_for('groups.edit_group', group_id=group.id) }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label for="editGroupName" class="form-label small">Group name</label>
+                            <input type="text" id="editGroupName" name="name" class="form-control form-control-sm"
+                                value="{{ group.name }}" maxlength="80" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editGroupAbout" class="form-label small">About</label>
+                            <textarea id="editGroupAbout" name="about" class="form-control form-control-sm" rows="3"
+                                maxlength="500">{{ group.about }}</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold">Save Changes</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
+</body>
+
+</html>

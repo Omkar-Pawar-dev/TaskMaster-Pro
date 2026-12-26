@@ -55,12 +55,48 @@ class MessageFlare(db.Model):
     created_at = db.Column(db.DateTime, default=utc_now_naive)
 
 
+class Group(db.Model):
+    __tablename__ = 'group'
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    about = db.Column(db.String(500), nullable=False, default='')
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now_naive)
+
+    creator = db.relationship('User', foreign_keys=[created_by_id], lazy=True)
+    memberships = db.relationship(
+        'GroupMember',
+        backref='group',
+        lazy=True,
+        cascade='all, delete-orphan',
+    )
+    tasks = db.relationship('Todo', backref='group', lazy=True)
+
+
+class GroupMember(db.Model):
+    __tablename__ = 'group_member'
+    id = db.Column(db.Integer, primary_key=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('group.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    added_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    joined_at = db.Column(db.DateTime, default=utc_now_naive)
+
+    user = db.relationship('User', foreign_keys=[user_id], lazy=True)
+    added_by = db.relationship('User', foreign_keys=[added_by_id], lazy=True)
+
+    __table_args__ = (
+        db.UniqueConstraint('group_id', 'user_id', name='uq_group_member_group_user'),
+    )
+
+
 class Todo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     task = db.Column(db.String(2000), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     date_created = db.Column(db.DateTime, default=utc_now_naive, index=True)
     due_at = db.Column(db.DateTime, nullable=True, index=True)
+    group_id = db.Column(db.Integer, db.ForeignKey('group.id'), nullable=True, index=True)
+    is_public = db.Column(db.Boolean, nullable=False, default=True, server_default='1')
     flares = db.relationship(
         'MessageFlare',
         secondary=todo_flare,
