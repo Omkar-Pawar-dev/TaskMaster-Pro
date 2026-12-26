@@ -5,7 +5,7 @@ Use this log to resume multi-step engineering work across agent sessions. Keep e
 | Date | Task / reference | Status | Changes and verification |
 | --- | --- | --- | --- |
 | 2026-12-26 | Repository engineering workflow setup | Complete | Added CI, Copilot profiles, sanitized logs, and initial app tests; compile, 3 tests, and workflow YAML parsing passed. |
-| 2026-12-26 | Production-only deployment and branch split | Prepared; Render pending | PostgreSQL-only startup, production allowlist, free-tier Render blueprint, and build-aware deployment verification; CI passed and generated `master`. |
+| 2026-12-26 | Production-only deployment and branch split | Prepared; Render pending | PostgreSQL-only startup, production allowlist, free-tier Render blueprint, build-aware deployment verification, and sleep-aware forms; Python and Node tests pass. |
 
 ## Entry format
 
