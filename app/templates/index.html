@@ -35,6 +35,17 @@
                             <i class="bi bi-list-check" aria-hidden="true"></i> Tasks
                         </button>
                     </li>
+                    {% if role_level >= 1 %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="groups-tab" data-bs-toggle="pill"
+                            data-bs-target="#groups" type="button" role="tab" aria-controls="groups" aria-selected="false">
+                            <i class="bi bi-collection" aria-hidden="true"></i> Groups
+                            {% if visible_groups %}
+                            <span class="badge rounded-pill text-bg-secondary ms-1">{{ visible_groups|length }}</span>
+                            {% endif %}
+                        </button>
+                    </li>
+                    {% endif %}
                     {% if role_level >= 2 %}
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="admin-tab" data-bs-toggle="pill"
@@ -91,6 +102,14 @@
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="tasks-tab">
                     <i class="bi bi-list-check me-2" aria-hidden="true"></i> Tasks
                 </button>
+                {% if role_level >= 1 %}
+                <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="groups-tab">
+                    <i class="bi bi-collection me-2" aria-hidden="true"></i> Groups
+                    {% if visible_groups %}
+                    <span class="badge rounded-pill text-bg-secondary ms-1">{{ visible_groups|length }}</span>
+                    {% endif %}
+                </button>
+                {% endif %}
                 {% if role_level >= 2 %}
                 <button class="btn btn-light text-start fw-semibold mobile-tab-btn" type="button" data-target-tab="admin-tab">
                     <i class="bi bi-people me-2" aria-hidden="true"></i> Users
@@ -267,6 +286,15 @@
                                                 <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
                                             </span>
                                             {% endif %}
+                                            {% if task.group and role_level >= 1 %}
+                                            <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="badge text-bg-light border text-decoration-none text-secondary">
+                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
+                                            </a>
+                                            {% elif task.group %}
+                                            <span class="badge text-bg-light border text-secondary">
+                                                <i class="bi bi-collection me-1" aria-hidden="true"></i>Shared from group
+                                            </span>
+                                            {% endif %}
                                             <span aria-hidden="true">·</span>
                                             <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
                                             <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
@@ -346,6 +374,15 @@
                                             <i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ task.creator.flare_label }}
                                         </span>
                                         {% endif %}
+                                        {% if task.group and role_level >= 1 %}
+                                        <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="badge text-bg-light border text-decoration-none text-secondary">
+                                            <i class="bi bi-collection me-1" aria-hidden="true"></i>{{ task.group.name }}
+                                        </a>
+                                        {% elif task.group %}
+                                        <span class="badge text-bg-light border text-secondary">
+                                            <i class="bi bi-collection me-1" aria-hidden="true"></i>Shared from group
+                                        </span>
+                                        {% endif %}
                                         <span aria-hidden="true">·</span>
                                         <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
                                         <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
@@ -377,6 +414,98 @@
                     {% endif %}
                 </div>
             </section>
+
+            <!-- GROUPS TAB (Level 1+, hidden from Guests) -->
+            {% if role_level >= 1 %}
+            <section class="tab-pane fade" id="groups" role="tabpanel" aria-labelledby="groups-tab">
+                <div class="row g-4">
+                    {% if role_level >= 2 %}
+                    <div class="col-lg-4">
+                        <div class="tm-card p-4">
+                            <h2 class="h6 fw-bold mb-1" id="create-group-heading">Create Group</h2>
+                            <p class="small text-secondary mb-3">Organize scoped tasks and members. Hidden from Guests.</p>
+                            <form action="{{ url_for('groups.create_group') }}" method="POST" aria-labelledby="create-group-heading">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="mb-3">
+                                    <label for="newGroupName" class="form-label">Group name</label>
+                                    <input type="text" id="newGroupName" name="name" class="form-control"
+                                        placeholder="e.g. Backend Team" maxlength="80" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="newGroupAbout" class="form-label">About</label>
+                                    <textarea id="newGroupAbout" name="about" class="form-control" rows="3"
+                                        placeholder="What is this group responsible for?" maxlength="500"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-tm-primary w-100">Create Group</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <div class="{% if role_level >= 2 %}col-lg-8{% else %}col-12{% endif %}">
+                        <div class="tm-card overflow-hidden">
+                            <div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <h2 class="h6 fw-bold mb-0">Your Groups</h2>
+                                    <p class="small text-secondary mb-0">
+                                        {% if role_level == 3 %}
+                                        Showing all configured groups (Superadmin access).
+                                        {% elif role_level == 2 %}
+                                        Showing groups you created or belong to.
+                                        {% else %}
+                                        Showing groups you have been added to.
+                                        {% endif %}
+                                    </p>
+                                </div>
+                            </div>
+                            {% if visible_groups %}
+                            <div class="row g-3 p-3 p-md-4">
+                                {% for g in visible_groups %}
+                                <div class="col-md-6">
+                                    <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between" style="border-color: var(--tm-border) !important;">
+                                        <div>
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                                <h3 class="h6 fw-bold mb-0 text-truncate">{{ g.name }}</h3>
+                                                {% if g.created_by_id == session.get('user_id') %}
+                                                <span class="badge text-bg-primary">Owner</span>
+                                                {% else %}
+                                                <span class="badge text-bg-secondary">Member</span>
+                                                {% endif %}
+                                            </div>
+                                            <p class="small text-secondary mb-3">{{ g.about or 'No description provided yet.' }}</p>
+                                        </div>
+                                        <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top" style="border-color: var(--tm-border) !important;">
+                                            <span class="small text-secondary">
+                                                <i class="bi bi-people me-1" aria-hidden="true"></i>{{ g.memberships|length }}
+                                                <span class="mx-1">·</span>
+                                                <i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ g.tasks|length }}
+                                            </span>
+                                            <a href="{{ url_for('groups.view_group', group_id=g.id) }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                                                Open Group
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="tm-empty-state">
+                                <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-collection"></i></div>
+                                <h3 class="h6 fw-bold text-dark mb-1">No groups yet</h3>
+                                <p class="small mb-0">
+                                    {% if role_level >= 2 %}
+                                    Create your first group to collaborate privately with selected team members.
+                                    {% else %}
+                                    You haven't been added to any groups yet. A Manager or Superadmin can invite you.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
 
             <!-- USERS TAB (Level 2+) -->
             {% if role_level >= 2 %}

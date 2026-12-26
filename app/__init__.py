@@ -63,13 +63,24 @@ def ensure_schema(engine=None):
 
     if "todo" in tables:
         todo_columns = {col["name"] for col in inspector.get_columns("todo")}
-        if "due_at" not in todo_columns:
-            with target_engine.begin() as conn:
-                conn.execute(text(f"ALTER TABLE todo ADD COLUMN due_at {datetime_sql}"))
+        bool_default = "TRUE" if dialect == "postgresql" else "1"
+        bool_type = "BOOLEAN" if dialect == "postgresql" else "INTEGER"
+        todo_additions = [
+            ("due_at", datetime_sql),
+            ("group_id", "INTEGER"),
+            ("is_public", f"{bool_type} NOT NULL DEFAULT {bool_default}"),
+        ]
+        for col_name, col_type in todo_additions:
+            if col_name not in todo_columns:
+                with target_engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE todo ADD COLUMN {col_name} {col_type}"))
         todo_indexes = {idx["name"] for idx in inspector.get_indexes("todo")}
         if "ix_todo_due_at" not in todo_indexes:
             with target_engine.begin() as conn:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_due_at ON todo (due_at)"))
+        if "ix_todo_group_id" not in todo_indexes:
+            with target_engine.begin() as conn:
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_todo_group_id ON todo (group_id)"))
 
     if "user" in tables:
         user_columns = {col["name"] for col in inspector.get_columns("user")}
@@ -164,7 +175,7 @@ def create_app(test_config=None):
         return response
 
     with flask_app.app_context():
-        from app.models import MessageFlare, Todo, User, todo_flare
+        from app.models import Group, GroupMember, MessageFlare, Todo, User, todo_flare
 
         db.create_all()
         ensure_schema()
@@ -187,10 +198,12 @@ def create_app(test_config=None):
     from app.routes.tasks import tasks_bp
     from app.routes.admin import admin_bp
     from app.routes.flares import flares_bp
+    from app.routes.groups import groups_bp
 
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(tasks_bp)
     flask_app.register_blueprint(admin_bp)
     flask_app.register_blueprint(flares_bp)
+    flask_app.register_blueprint(groups_bp)
 
     return flask_app
