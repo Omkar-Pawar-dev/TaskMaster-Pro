@@ -1,0 +1,88 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from app import create_app, db
+from app.models import Todo, User
+
+
+class TaskMasterAppTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret",
+                "SQLALCHEMY_DATABASE_URI": "sqlite://",
+                "SESSION_COOKIE_SECURE": False,
+                "BUILD_ID": "test-build",
+            }
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        with cls.app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+    def setUp(self):
+        with self.app.app_context():
+            db.drop_all()
+            db.create_all()
+        self.client = self.app.test_client()
+
+    def test_guest_can_view_dashboard(self):
+        response = self.client.post("/login", data={"role": "0"}, follow_redirects=True)
+
+        self.assertEqual(response.status_code, 200)
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["role_level"], 0)
+
+    def test_dashboard_redirects_unauthenticated_visitors(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login", response.headers["Location"])
+
+    def test_standard_user_can_create_task(self):
+        with self.app.app_context():
+            user = User(username="member", role_level=1)
+            user.set_password("test-password")
+            db.session.add(user)
+            db.session.commit()
+            user_id = user.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = user_id
+            session["role_level"] = 1
+
+        response = self.client.post("/add", data={"new_task": "Review the release"})
+
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            task = Todo.query.one()
+            self.assertEqual(task.task, "Review the release")
+            self.assertEqual(task.user_id, user_id)
+
+    def test_health_check_requires_database(self):
+        response = self.client.get("/healthz")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok", "build_id": "test-build"})
+
+    def test_production_rejects_sqlite_database(self):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "sqlite:///todo.db",
+                "SECRET_KEY": "test-secret",
+                "SUPERADMIN_USER": "admin",
+                "SUPERADMIN_PASS": "test-password",
+            },
+        ):
+            with self.assertRaisesRegex(RuntimeError, "requires PostgreSQL"):
+                create_app({"BUILD_ID": "test"})
+
+
+if __name__ == "__main__":
+    unittest.main()

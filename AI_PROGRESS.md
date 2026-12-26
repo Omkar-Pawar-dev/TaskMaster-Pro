@@ -1,0 +1,12 @@
+# AI-assisted development progress
+
+Use this log to resume multi-step engineering work across agent sessions. Keep entries short and sanitized; link to an issue or pull request instead of copying its contents.
+
+| Date | Task / reference | Status | Changes and verification |
+| --- | --- | --- | --- |
+| 2026-12-26 | Repository engineering workflow setup | Complete | Added CI, Copilot profiles, sanitized logs, and initial app tests; compile, 3 tests, and workflow YAML parsing passed. |
+| 2026-12-26 | Production-only deployment and branch split | In progress | Enforcing PostgreSQL-only production startup; defining `dev` to `master` promotion and Render deployment/health verification. |
+
+## Entry format
+
+Add one row per meaningful task with the date, issue/PR reference or short task label, status, changed areas, and verification commands/results. Do not record prompts, chat transcripts, secrets, personal data, database contents, or raw task text.

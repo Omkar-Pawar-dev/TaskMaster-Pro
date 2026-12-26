@@ -1,3 +1,5 @@
-todo.db
 .env
 __pycache__/
+.venv/
+instance/
+*.py[cod]

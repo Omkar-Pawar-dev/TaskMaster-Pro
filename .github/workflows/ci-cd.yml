@@ -1,0 +1,131 @@
+name: Production CI/CD
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test production runtime
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile application
+        run: python -m compileall -q app run.py seed.py scripts tests
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  promote-master:
+    name: Promote production files to master
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      promoted: ${{ steps.promote.outputs.promoted }}
+    steps:
+      - name: Check out development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Configure promotion identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build production-only master branch
+        id: promote
+        run: |
+          set -euo pipefail
+
+          if git ls-remote --exit-code --heads origin master >/dev/null 2>&1; then
+            git fetch origin master
+            git worktree add ../master-wt origin/master
+          else
+            git worktree add --detach ../master-wt "$GITHUB_SHA"
+            git -C ../master-wt switch --orphan master
+            git -C ../master-wt rm -rf --ignore-unmatch .
+          fi
+
+          python scripts/promote_master.py "$GITHUB_WORKSPACE" ../master-wt
+          echo "build_id=$(cat ../master-wt/BUILD_ID)" >> "$GITHUB_OUTPUT"
+          git -C ../master-wt add --all
+
+          if git -C ../master-wt diff --cached --quiet; then
+            echo "promoted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git -C ../master-wt commit -m "Promote verified production build from dev"
+          git -C ../master-wt push origin HEAD:master
+          echo "promoted=true" >> "$GITHUB_OUTPUT"
+
+  deploy-render:
+    name: Deploy and verify Render
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/dev' &&
+      needs.promote-master.outputs.promoted == 'true'
+    needs: promote-master
+    runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      RENDER_SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
+      EXPECTED_BUILD_ID: ${{ needs.promote-master.outputs.build_id }}
+    steps:
+      - name: Report pending Render provisioning
+        if: env.RENDER_DEPLOY_HOOK_URL == '' || env.RENDER_SERVICE_URL == ''
+        run: echo "::notice::Production files were promoted to master, but Render deployment is pending. Configure RENDER_DEPLOY_HOOK_URL and RENDER_SERVICE_URL."
+
+      - name: Trigger Render deploy from master
+        if: env.RENDER_DEPLOY_HOOK_URL != '' && env.RENDER_SERVICE_URL != ''
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            --output /dev/null \
+            --request POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Verify live application and database
+        if: env.RENDER_DEPLOY_HOOK_URL != '' && env.RENDER_SERVICE_URL != ''
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            response="$(curl --fail --silent --max-time 15 \
+              "$RENDER_SERVICE_URL/healthz" 2>/dev/null || true)"
+            if [ -n "$response" ] && printf '%s' "$response" | \
+              python -c 'import json, os, sys; sys.exit(0 if json.load(sys.stdin).get("build_id") == os.environ["EXPECTED_BUILD_ID"] else 1)' \
+              >/dev/null 2>&1; then
+              echo "Render is serving the expected production build and database is healthy."
+              exit 0
+            fi
+            echo "Waiting for Render build ${EXPECTED_BUILD_ID} (attempt ${attempt}/60)."
+            sleep 10
+          done
+          echo "::error::Render did not serve the expected healthy build before timeout."
+          exit 1

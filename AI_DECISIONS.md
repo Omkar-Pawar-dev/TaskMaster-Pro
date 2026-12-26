@@ -1,0 +1,17 @@
+# AI-assisted engineering decisions
+
+Record durable implementation and workflow decisions so future sessions can understand why the repository is structured as it is. Do not use this file as a transcript.
+
+## 2026-12-26 — CI and agent collaboration
+
+- Use GitHub Actions to run compile checks and the standard-library `unittest` suite on Python 3.10 and 3.12 for pull requests and pushes.
+- Trigger Render deployments only from `main` or `master`, after CI passes, using the `RENDER_DEPLOY_HOOK_URL` repository secret. Missing configuration skips deployment with a notice.
+- Use repository Copilot instructions and focused orchestrator, implementer, and reviewer profiles for in-repository agent collaboration; repository-hosted Copilot Automations are not enabled.
+- Keep durable AI notes as sanitized progress and decision summaries. Keep transient CI diagnostics in GitHub Actions and never commit prompts, secrets, personal data, or raw user content.
+
+## 2026-12-26 — Production branch and runtime
+
+- Treat `dev` as the working branch and `master` as production output. After CI passes on `dev`, promote only the application, runtime dependencies, Render Blueprint, entrypoint, seed code, and production README.
+- Render deploys `master` only after CI; automated deployment verifies `/healthz`, which checks the PostgreSQL connection.
+- Production requires PostgreSQL, a configured session secret, and initial superadmin credentials. SQLite is permitted only through explicit test configuration; the production app has no SQLite or debug-server fallback.
+- Provision paid Render services only after reviewing pricing and database retention. Repository changes do not create billable Render resources.
