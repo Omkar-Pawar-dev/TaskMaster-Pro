@@ -601,21 +601,117 @@ body {
   padding-left: 0.65rem;
 }
 
-.tm-expiry-pill {
+.tm-sort-group {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
+  gap: 0.2rem;
   background: var(--tm-surface-subtle);
-  color: var(--tm-ink-muted);
+  padding: 0.2rem;
+  border-radius: 9px;
+  border: 1px solid var(--tm-border);
 }
 
-.tm-expiry-pill.is-soon {
-  background: var(--tm-warning-soft);
-  color: var(--tm-warning);
+.tm-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--tm-ink-muted);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tm-sort-link:hover {
+  color: var(--tm-ink);
+}
+
+.tm-sort-link.active {
+  background: var(--tm-surface);
+  color: var(--tm-primary);
+  box-shadow: var(--tm-shadow-sm);
+}
+
+.tm-inline-select {
+  min-height: 32px !important;
+  font-size: 0.78rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+
+/* Accessible deadline urgency ramp: grey -> amber -> red -> deep brown/black */
+.tm-deadline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.tm-deadline-pill.is-neutral {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.tm-deadline-pill.is-upcoming {
+  background: #fef9c3;
+  color: #713f12;
+  border-color: #fde047;
+}
+
+.tm-deadline-pill.is-soon {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fdba74;
+}
+
+.tm-deadline-pill.is-due {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.tm-deadline-pill.is-long-overdue {
+  background: #2b1d14;
+  color: #fef2f2;
+  border-color: #1c120d;
+}
+
+[data-bs-theme="dark"] .tm-deadline-pill.is-neutral {
+  background: #334155;
+  color: #cbd5e1;
+  border-color: #475569;
+}
+
+[data-bs-theme="dark"] .tm-deadline-pill.is-upcoming {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.35);
+}
+
+[data-bs-theme="dark"] .tm-deadline-pill.is-soon {
+  background: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.4);
+}
+
+[data-bs-theme="dark"] .tm-deadline-pill.is-due {
+  background: rgba(220, 38, 38, 0.28);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+[data-bs-theme="dark"] .tm-deadline-pill.is-long-overdue {
+  background: #140c08;
+  color: #fee2e2;
+  border-color: #5c3a28;
 }
 
 .tm-empty-state {

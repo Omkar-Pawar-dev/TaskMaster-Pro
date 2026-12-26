@@ -1,15 +1,135 @@
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
-from app.models import User, Todo
+from app.models import User, Todo, utc_now_naive
 from app import db
 from app.decorators import requires_level
 
 tasks_bp = Blueprint('tasks', __name__)
-TASK_TTL_HOURS = 48
+
+DEADLINE_PRESETS_HOURS = {
+    "1h": 1,
+    "6h": 6,
+    "24h": 24,
+    "3d": 72,
+    "7d": 168,
+}
+MAX_CUSTOM_HOURS = 8760  # 1 year
 
 
-def _now_utc_naive():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+def _format_duration(total_seconds):
+    seconds = max(0, int(total_seconds))
+    if seconds < 3600:
+        mins = max(1, seconds // 60)
+        return f"{mins}m"
+    if seconds < 86400:
+        hours = seconds // 3600
+        mins = (seconds % 3600) // 60
+        return f"{hours}h {mins}m" if mins and hours < 6 else f"{hours}h"
+    days = seconds // 86400
+    hours = (seconds % 86400) // 3600
+    return f"{days}d {hours}h" if hours and days < 7 else f"{days}d"
+
+
+def _compute_deadline_meta(due_at, now):
+    if due_at is None:
+        return {
+            "label": "No deadline",
+            "tier": "neutral",
+            "icon": "bi-calendar2",
+            "is_overdue": False,
+        }
+
+    delta_seconds = (due_at - now).total_seconds()
+    if delta_seconds < 0:
+        overdue_seconds = abs(delta_seconds)
+        if overdue_seconds > 86400:
+            return {
+                "label": f"Overdue {_format_duration(overdue_seconds)}",
+                "tier": "long-overdue",
+                "icon": "bi-exclamation-octagon-fill",
+                "is_overdue": True,
+            }
+        return {
+            "label": f"Overdue {_format_duration(overdue_seconds)}",
+            "tier": "due",
+            "icon": "bi-exclamation-triangle-fill",
+            "is_overdue": True,
+        }
+
+    if delta_seconds <= 3600:
+        return {
+            "label": f"Due in {_format_duration(delta_seconds)}",
+            "tier": "due",
+            "icon": "bi-alarm-fill",
+            "is_overdue": False,
+        }
+    if delta_seconds <= 86400:
+        return {
+            "label": f"Due in {_format_duration(delta_seconds)}",
+            "tier": "soon",
+            "icon": "bi-hourglass-split",
+            "is_overdue": False,
+        }
+    if delta_seconds <= 259200:
+        return {
+            "label": f"Due in {_format_duration(delta_seconds)}",
+            "tier": "upcoming",
+            "icon": "bi-clock",
+            "is_overdue": False,
+        }
+    return {
+        "label": f"Due in {_format_duration(delta_seconds)}",
+        "tier": "neutral",
+        "icon": "bi-calendar-event",
+        "is_overdue": False,
+    }
+
+
+def _parse_deadline_from_form(form, now, existing_due_at=None):
+    """Parse optional deadline fields from form.
+
+    Returns (due_at_value, error_message).
+    """
+    mode = (form.get("deadline_mode") or "none").strip().lower()
+    if mode in ("", "none"):
+        return None, None
+    if mode == "keep":
+        return existing_due_at, None
+
+    if mode == "preset":
+        preset = (form.get("deadline_preset") or "").strip().lower()
+        if preset in DEADLINE_PRESETS_HOURS:
+            return now + timedelta(hours=DEADLINE_PRESETS_HOURS[preset]), None
+        if preset == "custom":
+            raw_hours = (form.get("deadline_custom_hours") or "").strip()
+            try:
+                hours = float(raw_hours)
+            except ValueError:
+                return None, "Please enter a valid number of hours for the custom countdown."
+            if hours <= 0 or hours > MAX_CUSTOM_HOURS:
+                return None, f"Custom countdown must be between 0 and {MAX_CUSTOM_HOURS} hours."
+            return now + timedelta(hours=hours), None
+        return None, "Please select a valid countdown preset."
+
+    if mode == "exact":
+        raw_dt = (form.get("deadline_exact") or "").strip()
+        if not raw_dt:
+            return None, "Please choose a specific date and time for the deadline."
+        for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M"):
+            try:
+                parsed = datetime.strptime(raw_dt, fmt)
+                return parsed, None
+            except ValueError:
+                continue
+        try:
+            parsed = datetime.fromisoformat(raw_dt.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+            return parsed, None
+        except ValueError:
+            return None, "Invalid date/time format for deadline."
+
+    return None, "Invalid deadline option selected."
 
 
 @tasks_bp.route('/')
@@ -17,31 +137,35 @@ def index():
     if 'role_level' not in session:
         return redirect(url_for('auth.login'))
 
-    now = _now_utc_naive()
-    # Auto-delete tasks older than 48 hours
-    expiration_date = now - timedelta(hours=TASK_TTL_HOURS)
-    expired_tasks = Todo.query.filter(Todo.date_created < expiration_date).all()
-    for task in expired_tasks:
-        db.session.delete(task)
-    if expired_tasks:
-        db.session.commit()
+    now = utc_now_naive()
+    sort_mode = (request.args.get("sort") or "published").strip().lower()
+    if sort_mode not in ("published", "deadline"):
+        sort_mode = "published"
 
     tasks = Todo.query.order_by(Todo.date_created.desc()).all()
+    overdue_count = 0
     task_items = []
     for task in tasks:
-        age = max(timedelta(0), now - task.date_created)
-        remaining = max(timedelta(0), timedelta(hours=TASK_TTL_HOURS) - age)
-        hours_left = int(remaining.total_seconds() // 3600)
-        minutes_left = int((remaining.total_seconds() % 3600) // 60)
-        if hours_left >= 1:
-            expiry_label = f"{hours_left}h left"
-        else:
-            expiry_label = f"{max(1, minutes_left)}m left"
+        meta = _compute_deadline_meta(task.due_at, now)
+        if meta["is_overdue"]:
+            overdue_count += 1
         task_items.append({
             "task": task,
-            "expiry_label": expiry_label,
-            "expiring_soon": hours_left < 6,
+            "deadline_label": meta["label"],
+            "deadline_tier": meta["tier"],
+            "deadline_icon": meta["icon"],
+            "is_overdue": meta["is_overdue"],
+            "due_input_value": task.due_at.strftime("%Y-%m-%dT%H:%M") if task.due_at else "",
         })
+
+    if sort_mode == "deadline":
+        task_items.sort(
+            key=lambda item: (
+                item["task"].due_at is None,
+                item["task"].due_at or datetime.max,
+                -item["task"].id,
+            )
+        )
 
     all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
     return render_template(
@@ -49,6 +173,8 @@ def index():
         tasks=tasks,
         task_items=task_items,
         all_users=all_users,
+        sort_mode=sort_mode,
+        overdue_count=overdue_count,
     )
 
 
@@ -62,7 +188,13 @@ def add_task():
     if len(task_content) > 2000:
         flash("Task description must be 2000 characters or fewer.", "error")
         return redirect(url_for('tasks.index'))
-    new_task = Todo(task=task_content, user_id=session.get('user_id'))
+
+    due_at, err = _parse_deadline_from_form(request.form, utc_now_naive())
+    if err:
+        flash(err, "error")
+        return redirect(url_for('tasks.index'))
+
+    new_task = Todo(task=task_content, user_id=session.get('user_id'), due_at=due_at)
     db.session.add(new_task)
     db.session.commit()
     flash("Task added.", "success")
@@ -91,6 +223,16 @@ def edit_task(task_id):
     if len(new_content) > 2000:
         flash("Task description must be 2000 characters or fewer.", "error")
         return redirect(url_for('tasks.index'))
+
+    if "deadline_mode" in request.form:
+        due_at, err = _parse_deadline_from_form(
+            request.form, utc_now_naive(), existing_due_at=task_to_edit.due_at
+        )
+        if err:
+            flash(err, "error")
+            return redirect(url_for('tasks.index'))
+        task_to_edit.due_at = due_at
+
     task_to_edit.task = new_content
     db.session.commit()
     flash("Task updated.", "success")
@@ -109,3 +251,4 @@ def delete_task(task_id):
     db.session.commit()
     flash("Task deleted.", "info")
     return redirect(url_for('tasks.index'))
+

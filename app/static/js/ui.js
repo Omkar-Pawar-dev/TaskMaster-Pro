@@ -149,4 +149,27 @@
 
     wirePasswordMatch("regPassword", "regConfirmPassword", "regPasswordMatchMsg");
     wirePasswordMatch("changeNewPassword", "changeConfirmPassword", "passwordMatchMsg");
+
+    // Deadline mode & custom countdown controls (CSP-safe)
+    document.querySelectorAll("[data-deadline-group]").forEach((group) => {
+        const modeSelect = group.querySelector("[data-deadline-mode]");
+        const presetSelect = group.querySelector("[data-deadline-preset]");
+        const customInput = group.querySelector("[data-deadline-custom]");
+        const exactInput = group.querySelector("[data-deadline-exact]");
+        if (!modeSelect) return;
+
+        const sync = () => {
+            const mode = modeSelect.value;
+            const showPreset = mode === "preset";
+            const showExact = mode === "exact";
+            const showCustom = showPreset && presetSelect && presetSelect.value === "custom";
+            if (presetSelect) presetSelect.classList.toggle("d-none", !showPreset);
+            if (customInput) customInput.classList.toggle("d-none", !showCustom);
+            if (exactInput) exactInput.classList.toggle("d-none", !showExact);
+        };
+
+        modeSelect.addEventListener("change", sync);
+        if (presetSelect) presetSelect.addEventListener("change", sync);
+        sync();
+    });
 })();

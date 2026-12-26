@@ -139,10 +139,10 @@
             <div class="col-6 col-sm-4">
                 <div class="tm-stat">
                     <div>
-                        <div class="tm-stat-label">Auto-Expiry</div>
-                        <div class="tm-stat-value">48 hours</div>
+                        <div class="tm-stat-label">Overdue</div>
+                        <div class="tm-stat-value {% if overdue_count %}text-danger{% endif %}">{{ overdue_count }}</div>
                     </div>
-                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+                    <span class="tm-stat-icon" aria-hidden="true"><i class="bi bi-alarm"></i></span>
                 </div>
             </div>
             <div class="col-6 col-sm-4">
@@ -163,25 +163,63 @@
                     <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div>
                             <h1 class="h5 fw-bold mb-0">Shared Task Board</h1>
-                            <p class="small text-secondary mb-0">Tasks automatically expire 48 hours after creation.</p>
+                            <p class="small text-secondary mb-0">Optional deadlines replace auto-expiry — tasks stay visible until completed or deleted.</p>
                         </div>
-                        {% if role_level == 0 %}
-                        <span class="tm-role-badge tm-role-0">
-                            <i class="bi bi-eye" aria-hidden="true"></i> Read-only mode
-                        </span>
-                        {% endif %}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="tm-sort-group" role="group" aria-label="Sort tasks">
+                                <a href="{{ url_for('tasks.index', sort='published') }}"
+                                    class="tm-sort-link {% if sort_mode != 'deadline' %}active{% endif %}"
+                                    aria-current="{{ 'true' if sort_mode != 'deadline' else 'false' }}">
+                                    <i class="bi bi-clock-history" aria-hidden="true"></i> Published
+                                </a>
+                                <a href="{{ url_for('tasks.index', sort='deadline') }}"
+                                    class="tm-sort-link {% if sort_mode == 'deadline' %}active{% endif %}"
+                                    aria-current="{{ 'true' if sort_mode == 'deadline' else 'false' }}">
+                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i> Nearing Deadline
+                                </a>
+                            </div>
+                            {% if role_level == 0 %}
+                            <span class="tm-role-badge tm-role-0">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Read-only mode
+                            </span>
+                            {% endif %}
+                        </div>
                     </div>
 
                     {% if role_level >= 1 %}
                     <div class="p-3 p-md-4 border-bottom" style="background: var(--tm-surface-subtle);">
-                        <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task" class="d-flex flex-column flex-sm-row gap-2">
+                        <form action="{{ url_for('tasks.add_task') }}" method="POST" aria-label="Add a new task" class="d-flex flex-column gap-2">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <label for="newTaskInput" class="visually-hidden">New task description</label>
-                            <input type="text" id="newTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
-                                placeholder="What needs to be done?" maxlength="2000" required>
-                            <button class="btn btn-tm-primary px-4 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" type="submit">
-                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Task
-                            </button>
+                            <div class="d-flex flex-column flex-sm-row gap-2">
+                                <label for="newTaskInput" class="visually-hidden">New task description</label>
+                                <input type="text" id="newTaskInput" name="new_task" class="form-control bg-white flex-grow-1"
+                                    placeholder="What needs to be done?" maxlength="2000" required>
+                                <button class="btn btn-tm-primary px-4 d-inline-flex align-items-center justify-content-center gap-2 flex-shrink-0" type="submit">
+                                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Task
+                                </button>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 pt-1" data-deadline-group>
+                                <label for="newDeadlineMode" class="small fw-semibold text-secondary mb-0">
+                                    <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Deadline:
+                                </label>
+                                <select id="newDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto bg-white" data-deadline-mode>
+                                    <option value="none" selected>No deadline</option>
+                                    <option value="preset">Countdown preset</option>
+                                    <option value="exact">Date &amp; time (UTC)</option>
+                                </select>
+                                <select name="deadline_preset" class="form-select form-select-sm w-auto bg-white d-none" aria-label="Countdown preset" data-deadline-preset>
+                                    <option value="1h">In 1 hour</option>
+                                    <option value="6h">In 6 hours</option>
+                                    <option value="24h" selected>In 24 hours</option>
+                                    <option value="3d">In 3 days</option>
+                                    <option value="7d">In 7 days</option>
+                                    <option value="custom">Custom hours…</option>
+                                </select>
+                                <input type="number" name="deadline_custom_hours" class="form-control form-control-sm bg-white d-none"
+                                    style="max-width: 130px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
+                                <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
+                                    aria-label="Exact deadline date and time UTC" data-deadline-exact>
+                            </div>
                         </form>
                     </div>
                     {% endif %}
@@ -206,9 +244,30 @@
                                             <span class="fw-medium">{{ task.creator.username }}</span>
                                             <span aria-hidden="true">·</span>
                                             <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
-                                            <span class="tm-expiry-pill {% if item.expiring_soon %}is-soon{% endif %}">
-                                                <i class="bi bi-clock" aria-hidden="true"></i> {{ item.expiry_label }}
+                                            <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
+                                                {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
+                                                <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
                                             </span>
+                                        </div>
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 ps-2" data-deadline-group>
+                                            <select name="deadline_mode" class="form-select form-select-sm w-auto tm-inline-select" aria-label="Update deadline for task {{ task.id }}" data-deadline-mode>
+                                                <option value="keep" selected>Keep deadline</option>
+                                                <option value="none">Clear deadline</option>
+                                                <option value="preset">Set countdown</option>
+                                                <option value="exact">Set date &amp; time</option>
+                                            </select>
+                                            <select name="deadline_preset" class="form-select form-select-sm w-auto tm-inline-select d-none" aria-label="Countdown preset" data-deadline-preset>
+                                                <option value="1h">1h</option>
+                                                <option value="6h">6h</option>
+                                                <option value="24h" selected>24h</option>
+                                                <option value="3d">3d</option>
+                                                <option value="7d">7d</option>
+                                                <option value="custom">Custom…</option>
+                                            </select>
+                                            <input type="number" name="deadline_custom_hours" class="form-control form-control-sm tm-inline-select d-none"
+                                                style="max-width: 110px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
+                                            <input type="datetime-local" name="deadline_exact" value="{{ item.due_input_value }}"
+                                                class="form-control form-control-sm w-auto tm-inline-select d-none" aria-label="Deadline date and time UTC" data-deadline-exact>
                                         </div>
                                     </div>
                                 </div>
@@ -239,8 +298,9 @@
                                         <span class="fw-medium">{{ task.creator.username }}</span>
                                         <span aria-hidden="true">·</span>
                                         <span>{{ task.date_created.strftime('%d %b, %H:%M') }} UTC</span>
-                                        <span class="tm-expiry-pill {% if item.expiring_soon %}is-soon{% endif %}">
-                                            <i class="bi bi-clock" aria-hidden="true"></i> {{ item.expiry_label }}
+                                        <span class="tm-deadline-pill is-{{ item.deadline_tier }}"
+                                            {% if task.due_at %}title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC"{% endif %}>
+                                            <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
                                         </span>
                                     </div>
                                 </div>
@@ -429,7 +489,7 @@
                             <ul class="small text-secondary mb-0 d-flex flex-column gap-1 ps-3">
                                 <li>Self-service Level 1 account signup with owner-scoped edit &amp; delete.</li>
                                 <li>Automatic role resolution on sign-in with read-only Guest access.</li>
-                                <li>48-hour auto-expiry with live countdown indicators on every task.</li>
+                                <li>Optional task deadlines (exact date/time or countdown presets) with a Nearing Deadline view and urgency badges.</li>
                                 <li>Light &amp; Dark theme switcher saved in your browser.</li>
                                 <li>CSRF token protection, strict Content-Security-Policy, HTTPS-only cookies, and sleep-aware form submission.</li>
                             </ul>

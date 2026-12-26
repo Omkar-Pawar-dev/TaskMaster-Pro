@@ -66,3 +66,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 - Implement theme switching via Bootstrap's `data-bs-theme` attribute, semantic CSS tokens in `app/static/css/app.css`, and external event handling in `app/static/js/ui.js` (persisted in `localStorage` with `prefers-color-scheme` fallback) so no inline scripts violate the strict `Content-Security-Policy`.
 - Document the live Render deployment URL (`https://taskmaster-pro-nkbe.onrender.com/`) and all shipped security/UX capabilities in `Readme.md` as well as inside the app's Account tab and sign-in help disclosure.
+
+## 2026-12-26 — Optional deadlines, urgency ramp, and idempotent schema helper
+
+- Replace 48-hour auto-deletion with optional `Todo.due_at` deadlines (exact UTC date/time or countdown presets) and a secondary `?sort=deadline` view so tasks never vanish unexpectedly.
+- Use an accessible 5-tier urgency pill ramp (`neutral` grey → `upcoming` yellow → `soon` orange → `due` red → `long-overdue` deep brown/black) paired with icons and plain text labels in both Light and Dark themes.
+- Add an idempotent `ensure_schema()` helper in `app/__init__.py` invoked right after `db.create_all()` so existing Neon PostgreSQL tables safely gain new columns without requiring Alembic.
