@@ -8,7 +8,8 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-26 | Fix promote & deploy pipeline | `fix/promote-and-deploy` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Rewrote `scripts/promote_master.py` to exclusion-based incremental sync modeled on `quiz-platform`; exported `build_id` output in `.github/workflows/ci-cd.yml` + worktree cleanup + 8m timeout; updated `scripts/verify_render_health.py` to retry while Render rolls over from the previous build (300s max). Compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
+| 2026-12-26 | Fix SQLAlchemy password masking bug | `fix/sqlalchemy-url-password` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Root-caused Neon `password authentication failed` on Render: `str(URL)` in SQLAlchemy 2.0 masks passwords as literal `***`. Switched `app/__init__.py` to `.render_as_string(hide_password=False)` and added regression test in `tests/test_app.py`. Compileall OK, 4 files / 13 tests passed (3 Python / 12 tests, 1 Node / 1 test). |
+| 2026-12-26 | Fix promote & deploy pipeline | `fix/promote-and-deploy` (`bd2b4ca`, merged `5d180fd`) | Complete | Local only (awaiting push confirmation) | Rewrote `scripts/promote_master.py` to exclusion-based incremental sync modeled on `quiz-platform`; exported `build_id` output in `.github/workflows/ci-cd.yml` + worktree cleanup + 8m timeout; updated `scripts/verify_render_health.py` to retry while Render rolls over from the previous build (300s max). Compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
 | 2026-12-26 | Coding with Omkar workflow alignment | `chore/coding-with-omkar-alignment` (`46c4f38`, merged `59ae01d`) | Complete | Local only (awaiting push confirmation) | Moved `02f3388`/`fcbfde5` off `dev` via `docs/progress-sync` (`de720a7`); added `USER_FLOWS.md`, `scripts/push-dev.ps1`, soft push guards on `master`/`main`, expanded `AI_PROGRESS.md`, and aligned `DEVELOPMENT.md` + `.github/copilot-instructions.md`. `push-dev.ps1` syntax OK, compileall OK, 4 files / 12 tests passed (3 Python / 11 tests, 1 Node / 1 test). |
 | 2026-12-26 | Render-Neon production recovery | `docs/progress-sync` (`fcbfde5`, merged `de720a7`) | Blocked: restore `SECRET_KEY` and correct `DATABASE_URL` | Local only | Reviewed production startup, routes, templates, dependencies, promotion workflow, and `render.yaml`. Compile, 11 Python tests, and 1 Node test pass. No application code change. |
 | 2026-12-26 | Project-local Neon agent setup | `dev` (`e55fccd`) | Complete | Pushed to `origin/dev` | Added VS Code project MCP OAuth config and all seven Neon skills; Neon CLI 9.25.0, OAuth sign-in, VS Code plugin, and skill status verified. |
@@ -33,6 +34,13 @@ Always update **both** the Build Progress table below **and** the Details sectio
 - **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
 
 ## Details
+
+### 2026-12-26 — Fix SQLAlchemy password masking bug
+- **Branch:** `fix/sqlalchemy-url-password` (branched from `dev` at `5d180fd`).
+- **Root cause:** `app/__init__.py` converted the normalized SQLAlchemy `URL` object with `str(...)`. In SQLAlchemy 2.0, `URL.__str__()` intentionally masks the password to literal `***`, so `psycopg2` attempted to authenticate against Neon with password `"***"`, causing `ERROR: password authentication failed for user 'neondb_owner'`.
+- **Fix:** Replaced `str(_normalize_postgresql_url(database_url))` with `_normalize_postgresql_url(database_url).render_as_string(hide_password=False)` and added `test_create_app_preserves_postgresql_password_in_uri` to `tests/test_app.py`.
+- **Verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` (3 files / 12 tests OK); `node --test tests/service-warmup.test.mjs` (1 file / 1 test OK). Total: 4 files / 13 tests passed.
+- **Push / promotion:** Local only until user explicitly approves pushing via `.\scripts\push-dev.ps1`.
 
 ### 2026-12-26 — Fix promote & deploy pipeline
 - **Branch:** `fix/promote-and-deploy` (branched from `dev` at `59ae01d`).

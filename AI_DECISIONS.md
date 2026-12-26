@@ -36,3 +36,7 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Rewrite `scripts/promote_master.py` to use an exclusion-based incremental sync modeled on `quiz-platform/scripts/promote-master.mjs` (diff-only writes, stale file/empty dir pruning, dev/AI docs and caches excluded, deterministic `BUILD_ID` generated from promoted files).
 - Export `build_id` from the `promote-master` job outputs in `.github/workflows/ci-cd.yml` so `deploy-render` receives `EXPECTED_BUILD_ID` on push-triggered deployments.
 - Allow `scripts/verify_render_health.py` to retry when `/healthz` is still serving the previous build during a Render rollout (up to 300 seconds), while continuing to fail immediately on HTTP 404/non-5xx errors or invalid JSON responses.
+
+## 2026-12-26 — Preserve PostgreSQL password when normalizing URLs
+
+- Use `URL.render_as_string(hide_password=False)` instead of `str(url)` in `app/__init__.py`, because SQLAlchemy 2.0 masks passwords as `***` in `URL.__str__()`. Cover this with a regression test on `create_app()`.
