@@ -27,7 +27,7 @@ def _parse_role(role_raw):
 def login():
     if request.method == 'GET':
         if 'role_level' in session:
-            return redirect(url_for('chat.general'))
+            return redirect(url_for('tasks.index'))
         return render_template('login.html')
 
     role = _parse_role(request.form.get('role'))
@@ -40,7 +40,7 @@ def login():
         session.clear()
         session['role_level'] = 0
         session['username'] = 'Guest'
-        return redirect(url_for('chat.general'))
+        return redirect(url_for('tasks.index'))
 
     # Standard credential sign-in: resolve role automatically from the database
     # (while honoring an optional explicit role field if supplied by legacy clients).
@@ -63,7 +63,7 @@ def login():
         session['user_id'] = user.id
         session['role_level'] = user.role_level
         session['username'] = user.username
-        return redirect(url_for('chat.general'))
+        return redirect(url_for('tasks.index'))
 
     flash("Invalid username or password. Please check your credentials and try again.", "error")
     return render_template('login.html', last_username=username), 401
@@ -107,7 +107,7 @@ def register():
     session['role_level'] = 1
     session['username'] = new_user.username
     flash(f"Welcome, {new_user.username}! Your Level 1 account is ready.", "success")
-    return redirect(url_for('chat.general'))
+    return redirect(url_for('tasks.index'))
 
 
 @auth_bp.route('/logout')
@@ -129,41 +129,15 @@ def change_password():
 
     if not new_password.strip():
         flash("New password cannot be empty.", "error")
-        return redirect(request.referrer or url_for('chat.general'))
+        return redirect(url_for('tasks.index'))
 
     if new_password != confirm_password:
         flash("Passwords do not match. Please try again.", "error")
-        return redirect(request.referrer or url_for('chat.general'))
+        return redirect(url_for('tasks.index'))
 
     user = db.session.get(User, user_id)
     if user:
         user.set_password(new_password)
         db.session.commit()
         flash("Password updated successfully.", "success")
-    return redirect(request.referrer or url_for('chat.general'))
-
-
-@auth_bp.route('/account/username', methods=['POST'])
-def update_username():
-    user_id = session.get('user_id')
-    if not user_id:
-        flash("You must be signed in to update your username.", "error")
-        return redirect(url_for('auth.login'))
-
-    new_username = _clean_text(request.form.get('username')).lstrip('@')
-    if not new_username or len(new_username) < 3 or len(new_username) > MAX_USERNAME_LENGTH:
-        flash(f"Username must be between 3 and {MAX_USERNAME_LENGTH} characters.", "error")
-        return redirect(request.referrer or url_for('chat.general'))
-
-    existing = User.query.filter_by(username=new_username).first()
-    if existing and existing.id != user_id:
-        flash(f"Username '@{new_username}' is already taken.", "error")
-        return redirect(request.referrer or url_for('chat.general'))
-
-    user = db.session.get(User, user_id)
-    if user:
-        user.username = new_username
-        db.session.commit()
-        session['username'] = new_username
-        flash(f"Your username is now @{new_username}.", "success")
-    return redirect(request.referrer or url_for('chat.general'))
+    return redirect(url_for('tasks.index'))
