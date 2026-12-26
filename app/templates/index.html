@@ -134,6 +134,8 @@
         {% endfor %}{% endif %}
         {% endwith %}
 
+        <div id="service-wake-status" class="alert alert-info d-none" role="status" aria-live="polite"></div>
+
         <div class="tab-content" id="dashboardTabsContent">
 
             <div class="tab-pane fade show active" id="tasks" role="tabpanel">
@@ -312,6 +314,7 @@
             });
         });
     </script>
+    <script src="{{ url_for('static', filename='js/service-warmup.js') }}" defer></script>
 </body>
 
 </html>

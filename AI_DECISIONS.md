@@ -14,4 +14,4 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Treat `dev` as the working branch and `master` as production output. After CI passes on `dev`, promote only the application, runtime dependencies, Render Blueprint, entrypoint, seed code, and production README.
 - Render deploys `master` only after CI; automated deployment verifies `/healthz`, which checks the PostgreSQL connection.
 - Production requires PostgreSQL, a configured session secret, and initial superadmin credentials. SQLite is permitted only through explicit test configuration; the production app has no SQLite or debug-server fallback.
-- Provision paid Render services only after reviewing pricing and database retention. Repository changes do not create billable Render resources.
+- Use Render's free web tier with an external free-tier PostgreSQL provider as a no-cost best effort. Providers can change free-tier limits or availability; no lifetime-free guarantee is possible. Repository changes do not provision services.

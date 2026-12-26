@@ -4,7 +4,7 @@
 
 ## Branch lifecycle
 
-The repository currently has a legacy `main` branch. Create `dev` from the current source, push it, and set `dev` as the GitHub default branch. The first successful push creates the production-only `master` branch. Keep `main` until `master` is live and collaborators and branch rules have been migrated.
+The repository currently has a legacy `main` branch. Create `dev` from the current source, push it, and set `dev` as the GitHub default branch in **Settings → General → Default branch**. The first successful push creates the production-only `master` branch. Keep `main` until `master` is live and collaborators and branch rules have been migrated.
 
 1. Open pull requests against `dev`; the workflow runs Python 3.12 compilation and unit tests.
 2. A successful push to `dev` runs the promotion script. `scripts/promote_master.py` copies only `.gitignore`, `Readme.md`, `app/`, `render.yaml`, `requirements.txt`, `run.py`, and `seed.py` to `master`.
@@ -19,6 +19,12 @@ Use `.github/copilot-instructions.md` and the focused profiles in `.github/agent
 
 The production promotion allowlist excludes this document, tests, scripts, agent profiles, and AI logs from `master`.
 
+## No-cost hosting setup
+
+The Render Blueprint uses the free web-service tier and requires an external PostgreSQL URL. Create a database on a free-tier PostgreSQL provider such as Neon, then provide its TLS-enabled connection URL as the Blueprint's `DATABASE_URL` value. Configure the Render deploy hook and public service URL in GitHub Actions as documented in `Readme.md`.
+
+This is a best-effort no-cost configuration, not a lifetime price guarantee. Free plans have quotas, can sleep or pause, and may change or be discontinued. The Render free service cold-starts after inactivity; a continuously available production SLA is not available at guaranteed zero cost.
+
 ## Local validation
 
 The production app does not have a local SQLite fallback or debug server. Unit tests inject an isolated in-memory SQLite database explicitly; production startup accepts only PostgreSQL. Run the same checks used by CI:
@@ -27,4 +33,5 @@ The production app does not have a local SQLite fallback or debug server. Unit t
 python -m pip install -r requirements.txt
 python -m compileall -q app run.py seed.py scripts tests
 python -m unittest discover -s tests -v
+node --test tests/service-warmup.test.mjs
 ```

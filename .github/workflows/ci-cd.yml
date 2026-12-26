@@ -20,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -39,6 +39,14 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -v
 
+      - name: Set up Node.js for browser interaction tests
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Test sleep-aware form handling
+        run: node --test tests/service-warmup.test.mjs
+
   promote-master:
     name: Promote production files to master
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
@@ -50,7 +58,7 @@ jobs:
       promoted: ${{ steps.promote.outputs.promoted }}
     steps:
       - name: Check out development branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: dev
           fetch-depth: 0
@@ -90,16 +98,33 @@ jobs:
   deploy-render:
     name: Deploy and verify Render
     if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/dev' &&
-      needs.promote-master.outputs.promoted == 'true'
-    needs: promote-master
+      always() &&
+      needs.test.result == 'success' &&
+      (
+        (github.event_name == 'push' &&
+         github.ref == 'refs/heads/dev' &&
+         needs.promote-master.outputs.promoted == 'true') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.ref == 'refs/heads/dev')
+      )
+    needs: [test, promote-master]
     runs-on: ubuntu-latest
     env:
       RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
       RENDER_SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
       EXPECTED_BUILD_ID: ${{ needs.promote-master.outputs.build_id }}
     steps:
+      - name: Check out production branch for a manual deploy
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v5
+        with:
+          ref: master
+          path: production
+
+      - name: Read current production build ID
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "EXPECTED_BUILD_ID=$(cat production/BUILD_ID)" >> "$GITHUB_ENV"
+
       - name: Report pending Render provisioning
         if: env.RENDER_DEPLOY_HOOK_URL == '' || env.RENDER_SERVICE_URL == ''
         run: echo "::notice::Production files were promoted to master, but Render deployment is pending. Configure RENDER_DEPLOY_HOOK_URL and RENDER_SERVICE_URL."
