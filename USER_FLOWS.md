@@ -1,6 +1,6 @@
 # User Flows
 
-This document tracks every user-facing screen, role permission, navigation path, and interaction flow in TaskMaster Pro / Chat. It is **dev-only** and excluded from public `master` by `scripts/promote_master.py`.
+This document tracks every user-facing screen, role permission, navigation path, and interaction flow in TaskMaster Pro. It is **dev-only** and excluded from public `master` by `scripts/promote_master.py`.
 
 Update this file on every code change that adds, removes, or changes any user-facing screen, control, navigation path, or interaction flow.
 
@@ -8,40 +8,55 @@ Update this file on every code change that adds, removes, or changes any user-fa
 
 | Level | Role | Permissions |
 | --- | --- | --- |
-| `0` | Guest | Read-only view of `#general` group chat (no DMs, no sending). |
-| `1` | User | Self-signup on `/login`. Send/edit/delete own messages in `#general`, connect via `@username` requests, exchange 1:1 DMs with accepted contacts, change own `@username` and password. |
-| `2` | Manager | Level 1 permissions plus moderate (edit/delete) any message in `#general`, create/remove L1 users. |
-| `3` | Superadmin | Level 2 permissions plus create Managers (L2), remove lower-level users, reset passwords. |
+| `0` | Guest | View tasks only (via the **Continue as Guest (Read-only)** action on `/login`). |
+| `1` | User | Create tasks, edit/delete **own** tasks, view everyone else's tasks, change own password. Self-service signup available on `/login` (`POST /register`). |
+| `2` | Manager | Level 1 permissions plus edit/delete tasks, create Level 1 users, delete Level 1 users. |
+| `3` | Superadmin | Level 2 permissions plus create Managers (L2), delete lower-level users, reset passwords for any user. |
 
 ## Screens & Flows
 
 ### 1. Sign In & Create Account (`/login`, `/register`)
-- **Template:** `app/templates/login.html` (+ `app/static/css/app.css`, `app/static/js/ui.js`)
-- **Standard sign-in (`POST /login`):** Automatic role resolution from DB, CSRF protected, timing-safe dummy check for unknown usernames, categorized flash alerts.
-- **Create Account (`POST /register`):** Self-service Level 1 signup with password confirmation, duplicate check, and immediate sign-in to `/`.
-- **Guest access (`POST /login`, `role=0`):** Read-only entry into `#general`.
+- **Template:** `app/templates/login.html` (+ shared `app/static/css/app.css`)
+- **GET `/login`:** Redirects authenticated sessions directly to `/`. Otherwise renders a split sign-in screen with **Sign In** and **Create Account** tabs.
+- **Flash banners:** Renders categorized `error`, `success`, and `info` alerts with `role="alert"` / `role="status"` right above the form.
+- **Standard sign-in form (`POST /login`):**
+  - Uses **automatic role resolution** from the database (no role dropdown required).
+  - Username (`autocomplete="username"`, `spellcheck="false"`, whitespace-trimmed) + Password (`autocomplete="current-password"`, accessible show/hide toggle).
+  - Missing credentials → HTTP `400` + error flash. Invalid credentials → HTTP `401` + error flash. Malformed optional `role` value → HTTP `400` + error flash.
+  - No hardcoded credential hints are shown.
+- **Self-service L1 account creation (`POST /register`):**
+  - Available directly from the **Create Account** tab on `/login`.
+  - Always creates a **Level 1 (Standard User)** account server-side (ignores any client-supplied role).
+  - Validates non-empty username/password, password confirmation match (plus live client match feedback), and unique username (HTTP `409` on duplicate).
+  - Signs the new user in immediately and redirects to `/`.
+- **Guest access (`POST /login`, hidden `role=0`):** Separate secondary button **Continue as Guest (Read-only)** sets `role_level = 0`, `username = "Guest"`, and redirects to `/`.
+- **Collapsible help:** `<details>` disclosure ("How access levels work") summarizes L0–L3 permissions and password-reset guidance without cluttering the primary form.
 
-### 2. Real-Time Chat Workspace (`/`, `/chat/dm/<peer_id>`)
-- **Template:** `app/templates/chat.html` (+ `app/static/css/chat.css`, `app/static/js/chat.js`)
-- **Transport:** Flask-SocketIO (`threading` + Gunicorn `gthread`) with instant `fetch` + CSRF fallback.
-- **Sidebar:**
-  - User profile header with `@username`, role label, **Account & @username** modal trigger (`POST /account/username`, `POST /change_password`), and Sign out.
-  - **Connect via `@username`** form (`POST /contacts/request`): looks up target user, creates a pending `ContactRequest` (or auto-accepts if the other user already requested you!).
-  - **#general** shared group room with last-message preview.
-  - **Incoming Requests** (`POST /contacts/requests/<id>/respond` with `accept` / `decline`).
-  - **Direct Messages** list showing **only accepted contacts** with last-message previews.
-  - **Sent Requests** list showing `Pending` status.
-- **Main Chat Pane:**
-  - Live WebSocket connection dot + typing indicator (`@user is typing…`).
-  - Outgoing messages aligned right (emerald bubbles); incoming aligned left (white bubbles).
-  - Edit (`POST /messages/<id>/edit`) and Delete (`POST /messages/<id>/delete`) modals strictly enforced: L1 owns their own messages; L2+ can also moderate `#general`.
-  - **DM Privacy:** Unconnected users cannot view, send, or join another pair's DM room (HTTP `403` / Socket.IO ignored).
+### 2. Sign Out (`/logout`)
+- **GET `/logout`:** Clears session, flashes `"You have been signed out."`, and redirects to `/login`.
 
-### 3. Legacy Task Board (`/tasks`)
-- Retained non-destructively at `/tasks` (accessible from the chat header's **Tasks** link).
-- Same L0/L1/L2/L3 permissions and 48h auto-expiry behavior as before.
+### 3. Main Task Dashboard (`/`)
+- **Template:** `app/templates/index.html` (+ shared `app/static/css/app.css`)
+- **Auth guard:** Redirects to `/login` when `role_level` is not in session.
+- **Auto-cleanup:** Deletes tasks older than 48 hours before rendering (newest first), and computes live expiry pills (`Xh left` / `Xm left`, highlighted warning when `< 6h` left).
+- **Navigation:** Sticky top bar with inline segmented tabs on desktop (**Tasks**, **Users** for L2+, **Account**) and slide-over offcanvas menu on mobile.
+- **Summary metrics row:** Displays active task count, 48-hour auto-expiry policy, and current access level.
+- **Tasks tab:**
+  - Quick-add task composer at top (L1+).
+  - Clean row layout with author initials avatar, username, UTC timestamp, and expiry countdown pill.
+  - Inline edit form + **Save** button and modal-confirmed **Delete** button for **L2+ on any task** and **L1 on their own tasks** (other users' tasks render read-only for L1) — properly separated sibling `<form>` elements with accessible `#confirmModal`.
+  - Friendly empty state when no tasks exist.
+- **Users tab (L2+):**
+  - Add Team Member form (L2 creates L1 only; L3 creates L1 or L2) with password visibility toggle.
+  - Registered Users table with initials avatars, color-coded role badges, **Reset Password** modal (L3), and modal-confirmed **Remove** action (strictly lower role levels).
+- **Account tab:**
+  - Identity summary card with initials avatar and role badge.
+  - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
+  - Read-only notice + **Sign in with an account** link for Guests (L0).
 
-### 4. Security & Health Check
-- Synchronizer CSRF token (`session["_csrf_token"]` + `hmac.compare_digest`) enforced on all `POST`/`PUT`/`PATCH`/`DELETE`.
-- Strict CSP (`script-src 'self' https://cdn.jsdelivr.net https://cdn.socket.io`, `connect-src 'self' ws: wss:`).
-- `/healthz` executes `SELECT 1` against PostgreSQL and returns `{"status": "ok", "build_id": "..."}`.
+### 4. Health Check & Sleep-Aware Form Submission
+- **GET `/healthz`:** Executes `SELECT 1` against PostgreSQL. Returns `{"status": "ok", "build_id": "..."}` (`200`) or `{"status": "unhealthy"}` (`503`).
+- **Client script:** `app/static/js/service-warmup.js` (tested by `tests/service-warmup.test.mjs`).
+  - Intercepts every `form[method="POST" i]` submit before sending form data.
+  - Polls same-origin `/healthz` (10s timeout per request, 2s retry interval, 120s max wait).
+  - After 2.5s of delay, shows `#service-wake-status` wake-up notice and disables submit buttons until healthy.
