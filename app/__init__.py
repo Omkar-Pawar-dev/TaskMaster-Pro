@@ -5,21 +5,23 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, abort, request, session
+from flask_socketio import SocketIO
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
+socketio = SocketIO(async_mode="threading")
 
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _CSP_POLICY = "; ".join([
     "default-src 'self'",
-    "script-src 'self' https://cdn.jsdelivr.net",
+    "script-src 'self' https://cdn.jsdelivr.net https://cdn.socket.io",
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
     "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:",
     "img-src 'self' data:",
-    "connect-src 'self'",
+    "connect-src 'self' ws: wss:",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -92,6 +94,11 @@ def create_app(test_config=None):
             raise RuntimeError("SUPERADMIN_USER and SUPERADMIN_PASS must be configured.")
 
     db.init_app(flask_app)
+    socketio.init_app(flask_app, cors_allowed_origins=None)
+
+    from app.realtime import register_realtime_handlers
+
+    register_realtime_handlers(socketio)
 
     @flask_app.context_processor
     def inject_csrf_token():
@@ -129,7 +136,7 @@ def create_app(test_config=None):
         return response
 
     with flask_app.app_context():
-        from app.models import Todo, User
+        from app.models import ContactRequest, Message, Todo, User
 
         db.create_all()
         if not flask_app.testing:
@@ -148,10 +155,12 @@ def create_app(test_config=None):
         return {"status": "ok", "build_id": flask_app.config["BUILD_ID"]}, 200
 
     from app.routes.auth import auth_bp
+    from app.routes.chat import chat_bp
     from app.routes.tasks import tasks_bp
     from app.routes.admin import admin_bp
 
     flask_app.register_blueprint(auth_bp)
+    flask_app.register_blueprint(chat_bp)
     flask_app.register_blueprint(tasks_bp)
     flask_app.register_blueprint(admin_bp)
 
