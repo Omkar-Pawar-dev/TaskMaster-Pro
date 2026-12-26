@@ -1,0 +1,103 @@
+(() => {
+    // Update heading copy when switching Sign In / Create Account tabs
+    const heading = document.getElementById("auth-heading");
+    const subheading = document.getElementById("auth-subheading");
+    const signinTab = document.getElementById("signin-tab");
+    const registerTab = document.getElementById("register-tab");
+    if (heading && subheading && signinTab && registerTab) {
+        signinTab.addEventListener("shown.bs.tab", () => {
+            heading.textContent = "Sign in to your workspace";
+            subheading.textContent = "Enter your account credentials or create a new Level 1 account.";
+        });
+        registerTab.addEventListener("shown.bs.tab", () => {
+            heading.textContent = "Create your L1 account";
+            subheading.textContent = "Sign up for free Standard (L1) access to create and manage your own tasks.";
+        });
+    }
+
+    // Mobile menu tab switching
+    const mobileMenu = document.getElementById("mobileMenu");
+    document.querySelectorAll(".mobile-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const targetTab = document.getElementById(btn.dataset.targetTab);
+            if (targetTab && window.bootstrap) {
+                window.bootstrap.Tab.getOrCreateInstance(targetTab).show();
+            }
+            if (mobileMenu && window.bootstrap) {
+                window.bootstrap.Offcanvas.getOrCreateInstance(mobileMenu).hide();
+            }
+        });
+    });
+
+    // Reusable password visibility toggles
+    document.querySelectorAll("[data-toggle-target]").forEach((toggle) => {
+        toggle.addEventListener("click", () => {
+            const input = document.getElementById(toggle.dataset.toggleTarget);
+            if (!input) return;
+            const show = input.type === "password";
+            input.type = show ? "text" : "password";
+            toggle.setAttribute("aria-pressed", String(show));
+            toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            const icon = toggle.querySelector("i");
+            if (icon) {
+                icon.classList.toggle("bi-eye", !show);
+                icon.classList.toggle("bi-eye-slash", show);
+            }
+        });
+    });
+
+    // Live confirmation modal binding
+    const confirmModal = document.getElementById("confirmModal");
+    if (confirmModal) {
+        confirmModal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            document.getElementById("confirmModalTitle").textContent =
+                trigger.dataset.confirmTitle || "Confirm action";
+            document.getElementById("confirmModalBody").textContent =
+                trigger.dataset.confirmBody || "Are you sure?";
+            document.getElementById("confirmModalCta").textContent =
+                trigger.dataset.confirmCta || "Confirm";
+            document.getElementById("confirmModalForm").action =
+                trigger.dataset.confirmAction || "";
+        });
+    }
+
+    // Reset password modal binding (Superadmin)
+    const resetModal = document.getElementById("resetPasswordModal");
+    if (resetModal) {
+        resetModal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            document.getElementById("resetPasswordUser").textContent =
+                trigger.dataset.resetUser || "";
+            document.getElementById("resetPasswordForm").action =
+                trigger.dataset.resetAction || "";
+            const pwInput = document.getElementById("modalNewPassword");
+            if (pwInput) pwInput.value = "";
+        });
+    }
+
+    // Live password match hint helper
+    function wirePasswordMatch(pwId, confirmId, msgId) {
+        const pw = document.getElementById(pwId);
+        const confirm = document.getElementById(confirmId);
+        const msg = document.getElementById(msgId);
+        if (!pw || !confirm || !msg) return;
+        const checkMatch = () => {
+            if (!confirm.value) {
+                msg.classList.add("d-none");
+                return;
+            }
+            const match = pw.value === confirm.value;
+            msg.classList.remove("d-none", "text-success", "text-danger");
+            msg.classList.add(match ? "text-success" : "text-danger");
+            msg.textContent = match ? "Passwords match." : "Passwords do not match yet.";
+        };
+        confirm.addEventListener("input", checkMatch);
+        pw.addEventListener("input", checkMatch);
+    }
+
+    wirePasswordMatch("regPassword", "regConfirmPassword", "regPasswordMatchMsg");
+    wirePasswordMatch("changeNewPassword", "changeConfirmPassword", "passwordMatchMsg");
+})();

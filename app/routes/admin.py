@@ -25,10 +25,13 @@ def create_user():
         flash("Managers can only create Level 1 users.", "error")
         return redirect(url_for('tasks.index'))
 
-    new_username = (request.form.get('username') or '').strip()
-    new_password = request.form.get('password') or ''
+    new_username = (request.form.get('username') or '').replace('\x00', '').strip()
+    new_password = (request.form.get('password') or '').replace('\x00', '')
     if not new_username or not new_password.strip():
         flash("Username and password are required.", "error")
+        return redirect(url_for('tasks.index'))
+    if len(new_username) > 80 or len(new_password) > 256:
+        flash("Username or password exceeds the allowed length.", "error")
         return redirect(url_for('tasks.index'))
 
     if User.query.filter_by(username=new_username).first():
