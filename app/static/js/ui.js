@@ -113,6 +113,10 @@
             if (returnToInput) {
                 returnToInput.value = trigger.dataset.confirmReturnTo || "";
             }
+            const newLevelInput = document.getElementById("confirmModalNewLevel");
+            if (newLevelInput) {
+                newLevelInput.value = trigger.dataset.confirmNewLevel || "";
+            }
         });
     }
 

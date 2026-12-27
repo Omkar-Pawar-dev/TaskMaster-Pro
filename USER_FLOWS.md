@@ -51,13 +51,14 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **History tab (Public | Groups segmented filter):**
   - **Public** stash shows completed tasks with `group_id IS NULL`.
   - **Groups** stash (L1+, hidden from Guests) shows completed tasks from visible groups — including tasks that had `"Also show on Public Board"` enabled (marked `"Shared publicly"` so Public and Group stashes remain cleanly separated).
-- **Users tab (L2+):** Full-width **Registered Users** table with rare actions stowed behind top-right buttons: **Flare Approvals** (`#approvalsModal`), **Message Flares** (`#messageFlaresModal`), and **Add User** (`#createUserModal`).
+- **Users tab (L2+):** Full-width **Registered Users** table (Superadmin L3 accounts are hidden from the table DOM for all viewers, and hidden from Group **Add Member** dropdowns). L3 can **Upgrade** L1 → L2, **Downgrade** L2 → L1 (upgrades to L3 and downgrades to L0 are strictly blocked), **Reset** passwords, and **Remove** lower-level users. Rare actions are stowed behind **Flare Approvals** (`#approvalsModal`), **Message Flares** (`#messageFlaresModal`), and **Add User** (`#createUserModal`).
 - **Account tab:**
   - Identity summary card with initials avatar and role badge.
   - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
   - Read-only notice + **Sign in with an account** link for Guests (L0).
-  - **Security** card listing security-only protections (CSRF tokens, strict CSP, HTTPS-only `HttpOnly`/`SameSite=Lax` cookies with 12-hour lifetime, salted password hashing, and parameterized ORM SQLi protection). Workspace feature overview lives on `/login` and `Readme.md`.
+  - **Role Level** card (L2 only): lets a Manager step down to Level 1 (User) via confirmation modal, updating their session immediately. L1 cannot downgrade to L0; sole L3 cannot self-downgrade.
+  - **Security** card listing security-only protections (CSRF tokens, strict CSP, HTTPS-only `HttpOnly`/`SameSite=Lax` cookies with 12-hour lifetime, salted password hashing, parameterized ORM SQLi protection, and URL injection guards). Workspace feature overview lives on `/login` and `Readme.md`.
 
 ### 4. Health Check & Sleep-Aware Form Submission
 - **GET `/healthz`:** Executes `SELECT 1` against PostgreSQL. Returns `{"status": "ok", "build_id": "..."}` (`200`) or `{"status": "unhealthy"}` (`503`).

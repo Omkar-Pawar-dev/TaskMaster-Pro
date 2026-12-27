@@ -145,7 +145,9 @@ def view_group(group_id):
     member_ids = {m.user_id for m in memberships}
     available_users = [
         u
-        for u in User.query.order_by(User.role_level.desc(), User.username.asc()).all()
+        for u in User.query.filter(User.role_level < 3)
+        .order_by(User.role_level.desc(), User.username.asc())
+        .all()
         if u.id not in member_ids
     ]
     message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
@@ -239,7 +241,7 @@ def add_member(group_id):
         return redirect(url_for("groups.view_group", group_id=group.id))
 
     target_user = db.session.get(User, target_id)
-    if not target_user:
+    if not target_user or (target_user.role_level >= 3 and role_level < 3):
         flash("Selected user not found.", "error")
         return redirect(url_for("groups.view_group", group_id=group.id))
 

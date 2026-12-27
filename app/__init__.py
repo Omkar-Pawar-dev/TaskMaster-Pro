@@ -153,6 +153,21 @@ def create_app(test_config=None):
         return {"csrf_token": _get_or_create_csrf_token}
 
     @flask_app.before_request
+    def guard_url_injection():
+        from urllib.parse import unquote
+
+        raw_path = request.path or ""
+        raw_query = request.query_string.decode("latin-1", errors="ignore")
+        decoded_path = unquote(raw_path)
+        decoded_query = unquote(raw_query)
+        for part in (raw_path, decoded_path, raw_query, decoded_query):
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in part):
+                abort(400, description="Invalid characters in URL.")
+        if "\\" in decoded_path or "//" in raw_path or "//" in decoded_path:
+            abort(400, description="Invalid URL path.")
+        return None
+
+    @flask_app.before_request
     def protect_csrf():
         if not flask_app.config.get("CSRF_ENABLED", True):
             return None
