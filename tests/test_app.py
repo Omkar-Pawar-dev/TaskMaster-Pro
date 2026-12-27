@@ -1092,6 +1092,62 @@ class SecurityTests(unittest.TestCase):
             self.assertIsNone(User.query.filter_by(username="manager_created").first())
             self.assertIsNone(User.query.filter_by(username="admin_created").first())
 
+    def test_only_l3_can_promote_l1_accounts_to_l2(self):
+        with self.app.app_context():
+            manager = User(username="promotion_manager", role_level=2)
+            superadmin = User(username="promotion_admin", role_level=3)
+            user = User(username="promotion_user", role_level=1)
+            stale_admin_user = User(username="stale_admin_user", role_level=1)
+            for account in (manager, superadmin, user, stale_admin_user):
+                account.set_password("pw")
+            db.session.add_all((manager, superadmin, user, stale_admin_user))
+            db.session.commit()
+            manager_id = manager.id
+            superadmin_id = superadmin.id
+            user_id = user.id
+            stale_admin_user_id = stale_admin_user.id
+
+        with self.client.session_transaction() as current_session:
+            current_session.clear()
+            current_session.update({
+                "user_id": manager_id,
+                "role_level": 2,
+                "username": "promotion_manager",
+            })
+        token = self._get_csrf_token("/")
+        self.client.post(
+            f"/users/{user_id}/role",
+            data={"csrf_token": token, "new_level": "2"},
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, user_id).role_level, 1)
+
+        with self.client.session_transaction() as current_session:
+            current_session.clear()
+            current_session.update({
+                "user_id": superadmin_id,
+                "role_level": 3,
+                "username": "promotion_admin",
+            })
+        token = self._get_csrf_token("/")
+        self.client.post(
+            f"/users/{user_id}/role",
+            data={"csrf_token": token, "new_level": "2"},
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, user_id).role_level, 2)
+            db.session.get(User, superadmin_id).role_level = 2
+            db.session.commit()
+
+        # A stale L3 session cannot grant L2 after the account is downgraded.
+        token = self._get_csrf_token("/")
+        self.client.post(
+            f"/users/{stale_admin_user_id}/role",
+            data={"csrf_token": token, "new_level": "2"},
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, stale_admin_user_id).role_level, 1)
+
     def test_url_injection_guard_blocks_control_chars_and_bad_paths(self):
         self.assertEqual(self.client.get("/?sort=deadline%0d%0aSet-Cookie:evil=1").status_code, 400)
         self.assertEqual(self.client.get("/?foo=%00bar").status_code, 400)

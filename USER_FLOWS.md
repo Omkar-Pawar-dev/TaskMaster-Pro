@@ -9,9 +9,9 @@ Update this file on every code change that adds, removes, or changes any user-fa
 | Level | Role | Permissions |
 | --- | --- | --- |
 | `0` | Guest | View tasks only (via the **Continue as Guest (Read-only)** action on `/login`). |
-| `1` | User | Create tasks, edit/delete **own** tasks, view everyone else's tasks, change own password. Self-service signup available on `/login` (`POST /register`). |
-| `2` | Manager | Level 1 permissions plus edit/delete tasks, manage existing users, and delete Level 1 users. Cannot create accounts. |
-| `3` | Superadmin | Level 2 permissions plus manage roles, delete lower-level users, and reset passwords for any user. Cannot create accounts. |
+| `1` | User | Create tasks, edit/delete **own** tasks, view everyone else's tasks, change own password. Username/password and Google signup on `/login` always create L1 accounts. |
+| `2` | Manager | Level 1 permissions plus edit/delete tasks, manage existing users, and delete Level 1 users. Cannot create accounts or promote users to L2. |
+| `3` | Superadmin | Level 2 permissions plus promote L1 users to L2, manage roles, delete lower-level users, and reset passwords for any user. Cannot create accounts. |
 
 ## Screens & Flows
 
@@ -32,7 +32,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Google OAuth cannot create or link L3 accounts. L3 users continue using password sign-in.
 - **Self-service L1 account creation (`POST /register`):**
   - Available directly from the **Create Account** tab on `/login`.
-  - Always creates a **Level 1 (Standard User)** account server-side (ignores any client-supplied role).
+  - Creates an account with a user-chosen username and password, always assigning **Level 1 (Standard User)** server-side (ignores any client-supplied role).
   - Validates non-empty username/password, password confirmation match (plus live client match feedback), and unique username (HTTP `409` on duplicate).
   - Signs the new user in immediately and redirects to `/`.
 - **Guest access (`POST /login`, hidden `role=0`):** Separate secondary button **Continue as Guest (Read-only)** sets `role_level = 0`, `username = "Guest"`, and redirects to `/`.
@@ -56,7 +56,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **History tab (Public | Groups segmented filter):**
   - **Public** stash shows completed tasks with `group_id IS NULL`.
   - **Groups** stash (L1+, hidden from Guests) shows completed tasks from visible groups — including tasks that had `"Also show on Public Board"` enabled (marked `"Shared publicly"` so Public and Group stashes remain cleanly separated).
-- **Users tab (L2+):** Full-width **Registered Users** table (Superadmin L3 accounts are hidden from the table DOM for all viewers, and hidden from Group **Add Member** dropdowns). L3 can **Upgrade** L1 → L2, **Downgrade** L2 → L1 (upgrades to L3 and downgrades to L0 are strictly blocked), **Reset** passwords, and **Remove** lower-level users. Account creation is available only through the public sign-up flows; the Users tab has no create-account action.
+- **Users tab (L2+):** Full-width **Registered Users** table (Superadmin L3 accounts are hidden from the table DOM for all viewers, and hidden from Group **Add Member** dropdowns). Only L3 can **Upgrade** L1 → L2; L3 can also **Downgrade** L2 → L1. Upgrades to L3 and downgrades to L0 are strictly blocked. L3 can **Reset** passwords and **Remove** lower-level users. Account creation is available only through public username/password or Google sign-up; the Users tab has no create-account action.
 - **Account tab:**
   - Identity summary card with initials avatar and role badge.
   - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).
