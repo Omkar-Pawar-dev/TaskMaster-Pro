@@ -108,5 +108,6 @@ Record durable implementation and workflow decisions so future sessions can unde
 
 ## 2026-12-27 — Self-service-only account creation
 
-- New user accounts can be created only through the public password or Google sign-up flows; L2/L3 accounts cannot create users from the Users tab or an administrative endpoint.
+- New user accounts can be created only through the public username/password or Google sign-up flows, and both always create L1 accounts. Google signup requires a user-chosen username.
+- Only L3 may promote an existing L1 account to L2; L2 cannot grant Manager permissions, and L2/L3 accounts cannot create users from the Users tab or an administrative endpoint.
 - Keep the initial Superadmin seed as a production bootstrap exception; role changes, account removal, and password resets remain separate user-administration actions.

@@ -10,7 +10,8 @@ admin_bp = Blueprint('admin', __name__)
 @requires_level(1)
 def change_user_role(user_id):
     actor_id = session.get('user_id')
-    actor_level = int(session.get('role_level', 0))
+    actor = db.session.get(User, actor_id) if actor_id else None
+    actor_level = int(actor.role_level) if actor else 0
 
     raw_level = (request.form.get('new_level') or '').strip()
     try:
@@ -33,6 +34,10 @@ def change_user_role(user_id):
     target_user = db.session.get(User, user_id)
     if not target_user or (target_user.role_level >= 3 and target_user.id != actor_id):
         flash("User not found.", "info")
+        return redirect(url_for('tasks.index'))
+
+    if target_user.role_level == 1 and new_level == 2 and actor_level != 3:
+        flash("Only Superadmins can upgrade users to Manager.", "error")
         return redirect(url_for('tasks.index'))
 
     if target_user.id == actor_id:
