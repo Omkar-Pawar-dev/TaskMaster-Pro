@@ -18,6 +18,10 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Normalize accepted PostgreSQL URL driver schemes to `postgresql+psycopg2`, matching the pinned installed driver and avoiding deployment failures when providers supply a psycopg 3 URL.
 - Make deployment health verification fail immediately when a live service returns a stale build or lacks the health endpoint. Retry only transient network, startup, and database failures, bounded to three minutes.
 
+## 2026-12-27 — Pin Authlib's requests client dependency
+
+- Include `requests` as a direct runtime dependency because Authlib's Flask requests integration imports it during Google OAuth initialization; production startup must not rely on an undeclared optional dependency.
+
 ## 2026-12-26 — Project-local Neon agent setup
 
 - Keep Neon MCP configuration project-local in `.vscode/mcp.json` and use OAuth so no Neon API key or credential is committed.
