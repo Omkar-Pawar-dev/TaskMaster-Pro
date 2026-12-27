@@ -45,10 +45,9 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Tasks tab (primary focus: view, add, count):**
   - Compact metric chips (`active`, `overdue`, `awaiting review`) paired with **Published | Nearing Due** sort toggle.
   - Single-line WhatsApp-style composer with **More options** button (`#newTaskOptions`) stowing optional **Deadline** and **Flares** (max 3/task) out of sight until needed.
-- **No full-page reload on button press:** Mutating forms (add task, mark complete, edit, delete, approve/reject completion) submit via AJAX (`app/static/js/ajax.js`). Submit buttons are disabled while the request is in flight, so slow connections cannot double-submit. The task panel (`#task-panel`) swaps in place; a toast banner reports success or failure.
   - Clean, scannable task rows: primary text + right-aligned urgency pill, quiet metadata line (author, approved flare, timestamp, group link/badge, up to 3 flares, status pill), single quick **✓** button to mark complete, **Review** button for authorized reviewers (opens `#reviewTaskModal`), and a **`⋮`** menu opening `#editTaskModal` (text, deadline, flares, public-share toggle) or `#confirmModal` (delete).
 - **Groups tab (L1+, hidden from Guests):** Full-width clean group list + **New Group** modal button (L2+).
-- **Group workspace (`/groups/<id>`):** Full-width task board with a clickable WhatsApp-style header (**Group Info** button) opening a slide-over drawer containing the About section, Members list + Add/Remove, collapsible **Edit group name & about**, and **Delete Group…** modal trigger. Deleting a group routes pending tasks (public / delete / move) and completed tasks (public history / delete) atomically; after deletion, any stale `GET /groups/<id>` or repeated `POST /groups/<id>/delete` shows a friendly flash and redirects to `/` instead of a 404.
+- **Group workspace (`/groups/<id>`):** Full-width task board with a clickable WhatsApp-style header (**Group Info** button) opening a slide-over drawer containing the About section, Members list + Add/Remove, collapsible **Edit group name & about**, and **Delete Group…** modal trigger.
 - **History tab (Public | Groups segmented filter):**
   - **Public** stash shows completed tasks with `group_id IS NULL`.
   - **Groups** stash (L1+, hidden from Guests) shows completed tasks from visible groups — including tasks that had `"Also show on Public Board"` enabled (marked `"Shared publicly"` so Public and Group stashes remain cleanly separated).
@@ -66,4 +65,3 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Intercepts every `form[method="POST" i]` submit before sending form data.
   - Polls same-origin `/healthz` (10s timeout per request, 2s retry interval, 120s max wait).
   - After 2.5s of delay, shows `#service-wake-status` wake-up notice and disables submit buttons until healthy.
-- **AJAX layer:** `app/static/js/ajax.js` takes over once the service is ready (`data-service-ready`). It submits `form[data-ajax="1"]` via `fetch()`, disables buttons in flight (no double-submit), swaps the `#task-panel` fragment in place (no full-page reload), and shows a toast banner with the flash message. service-warmup.js and ajax.js coordinate via `dataset.warming` / `dataset.service-ready` so only one submission fires.
