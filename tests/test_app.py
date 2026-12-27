@@ -899,7 +899,8 @@ class SecurityTests(unittest.TestCase):
         self.client.post("/login", data={"role": "0", "csrf_token": token})
         dash_html = self.client.get("/").get_data(as_text=True)
         self.assertIn("data-theme-toggle", dash_html)
-        self.assertIn("Security &amp; Workspace Features", dash_html)
+        self.assertIn('<h3 class="h6 fw-bold mb-2">Security</h3>', dash_html)
+        self.assertNotIn("Security &amp; Workspace Features", dash_html)
 
 
 if __name__ == "__main__":

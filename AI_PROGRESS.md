@@ -6,10 +6,13 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 ## Build Progress
 
+// user addons flease forgive breaking the structure but can we change the code so that the entire website wont reload because i pressed a button also pressing a button might happen twice due to this if my internet is slow also lets see if we can use OAuth login with google or something similar for free
+
+
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 | Revert to `feat/ux-declutter` (`7c91a2a`) | `revert/to-ux-declutter` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Cleanly reverted `066ba57` (`feat/ajax-no-reload`), `3fd3436` (`fix/group-delete-404`), and `79b8d7f` back to exact `7c91a2a` application state without rewriting `origin/dev` history. Removed `app/static/js/ajax.js`, `app/templates/_task_panel.html`, and `scripts/local_test.py`. Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
-| 2026-12-27 | Trim Account tab to security details only | `chore/account-tab-security-only` (planned) | Pending / Planned | Not started | Replace the **Security & Workspace Features** feature-list card on the **Account** tab (`app/templates/index.html`) with concise security-only details (CSRF, CSP, HTTPS-only cookies, session lifetime, password hashing) — move feature overview to the landing page / README. Update `test_theme_toggle_renders_on_login_and_dashboard_with_no_inline_scripts` if its assertion changes. |
+| 2026-12-27 | Trim Account tab to security details only | `chore/account-tab-security-only` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Replaced the **Security & Workspace Features** card on the **Account** tab (`app/templates/index.html`) with a concise **Security** card (CSRF, strict CSP, HTTPS-only cookies, 12h session lifetime, salted password hashing, parameterized ORM SQLi protection). Updated `tests/test_app.py` and `USER_FLOWS.md`. |
 | 2026-12-27 | Fix 404 after deleting a group | `fix/group-delete-404` (planned) | Pending / Planned | Not started | Replace `db.get_or_404(Group, group_id)` in `groups.delete_group` and `groups.view_group` with friendly flash + redirect to `/`; keep submit buttons disabled in `service-warmup.js` after `/healthz` resolves to prevent double-submit 404s. |
 | 2026-12-27 | UX declutter & landing page clarity | `feat/ux-declutter` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Removed stale 48h auto-expiry copy from `login.html` and rewrote landing hero to clearly explain deadlines, groups, completion/history, and flares. Redesigned `index.html` and `group.html` with WhatsApp-style progressive disclosure: compact metric chips, 1-line composer with collapsible options, clean read-first task rows with quick **✓** + `⋮` overflow menu backed by `#editTaskModal`/`#reviewTaskModal`, **New Group**/**Add User**/**Flare Approvals**/**Message Flares** modals, and a slide-over **Group Info** drawer on `group.html`. Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
 | 2026-12-27 | Phase 5: Safe group deletion workflow | `feat/safe-group-deletion` (`3f6567d`, merged `3d6b07b`) | Complete | Pushed to `origin/dev` | Added high-friction **Danger Zone** + `#deleteGroupModal` on `group.html` with exact group name type-to-confirm gate (CSP-safe JS in `ui.js`), atomic `POST /groups/<id>/delete` routing pending tasks (`public` / `delete` / `move` resetting `is_public=False` only to groups the creator belongs to) and completed tasks (`public_history` / `delete`) with rollback on error. Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
@@ -61,6 +64,14 @@ Always update **both** the Build Progress table below **and** the Details sectio
 - **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
 
 ## Details
+
+### 2026-12-27 — Trim Account tab to security details only
+- **Branch:** `chore/account-tab-security-only` (branched from `dev` at `2f94291`).
+- **UI (`app/templates/index.html`):** Replaced the **Security & Workspace Features** card on the **Account** tab with a concise **Security** card containing only security protections (CSRF tokens, strict CSP with no inline scripts, HTTPS-only `HttpOnly`/`SameSite=Lax` cookies with 12h lifetime, salted password hashing with timing-safe verification, and parameterized ORM queries with input length caps). Workspace feature explanations remain on `/login` and `Readme.md`.
+- **Tests (`tests/test_app.py`):** Updated `test_theme_toggle_renders_on_login_and_dashboard_with_no_inline_scripts` to assert the **Security** heading and absence of `Security &amp; Workspace Features`.
+- **Docs (`USER_FLOWS.md`):** Updated Account tab description.
+- **Verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` (3 files / 35 tests OK); `node --test tests/service-warmup.test.mjs` (1 file / 1 test OK). Total: 4 files / 36 tests passed.
+- **Push / promotion:** Local only until user explicitly approves pushing via `.\scripts\push-dev.ps1`.
 
 ### 2026-12-27 — Revert to `feat/ux-declutter` (`7c91a2a`)
 - **Branch:** `revert/to-ux-declutter` (branched from `dev` at `79b8d7f`).

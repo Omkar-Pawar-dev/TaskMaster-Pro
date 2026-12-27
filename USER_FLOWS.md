@@ -57,7 +57,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
   - Read-only notice + **Sign in with an account** link for Guests (L0).
-  - **Security & Workspace Features** card summarizing L1 signup/owner CRUD, auto role resolution, optional task deadlines with Nearing Deadline view & urgency badges, theme toggle, CSRF/CSP/HTTPS hardening, and sleep-aware preflight.
+  - **Security** card listing security-only protections (CSRF tokens, strict CSP, HTTPS-only `HttpOnly`/`SameSite=Lax` cookies with 12-hour lifetime, salted password hashing, and parameterized ORM SQLi protection). Workspace feature overview lives on `/login` and `Readme.md`.
 
 ### 4. Health Check & Sleep-Aware Form Submission
 - **GET `/healthz`:** Executes `SELECT 1` against PostgreSQL. Returns `{"status": "ok", "build_id": "..."}` (`200`) or `{"status": "unhealthy"}` (`503`).
