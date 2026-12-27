@@ -902,6 +902,64 @@ class SecurityTests(unittest.TestCase):
         self.assertIn('<h3 class="h6 fw-bold mb-2">Security</h3>', dash_html)
         self.assertNotIn("Security &amp; Workspace Features", dash_html)
 
+    def test_missing_or_deleted_group_redirects_instead_of_404(self):
+        with self.app.app_context():
+            mgr = User(username="mgr_del", role_level=2)
+            mgr.set_password("pw")
+            db.session.add(mgr)
+            db.session.commit()
+            group = Group(name="Temp Group", about="To delete", created_by_id=mgr.id)
+            db.session.add(group)
+            db.session.flush()
+            db.session.add(GroupMember(group_id=group.id, user_id=mgr.id, added_by_id=mgr.id))
+            db.session.commit()
+            mgr_id, gid = mgr.id, group.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = mgr_id
+            session["role_level"] = 2
+            session["username"] = "mgr_del"
+
+        token = self._get_csrf_token(f"/groups/{gid}")
+        first = self.client.post(
+            f"/groups/{gid}/delete",
+            data={
+                "csrf_token": token,
+                "confirm_group_name": "Temp Group",
+                "pending_action": "delete",
+                "completed_action": "delete",
+            },
+        )
+        self.assertEqual(first.status_code, 302)
+
+        # Second delete (double-submit) redirects cleanly instead of 404
+        token = self._get_csrf_token("/")
+        second = self.client.post(
+            f"/groups/{gid}/delete",
+            data={
+                "csrf_token": token,
+                "confirm_group_name": "Temp Group",
+                "pending_action": "delete",
+                "completed_action": "delete",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertIn("That group no longer exists or was already deleted.", second.get_data(as_text=True))
+
+        # Stale GET /groups/<id> and POST /groups/<id>/edit redirect cleanly instead of 404
+        stale_get = self.client.get(f"/groups/{gid}", follow_redirects=False)
+        self.assertEqual(stale_get.status_code, 302)
+        self.assertTrue(stale_get.headers["Location"].endswith("/"))
+
+        stale_edit = self.client.post(
+            f"/groups/{gid}/edit",
+            data={"csrf_token": token, "name": "Ghost", "about": ""},
+            follow_redirects=False,
+        )
+        self.assertEqual(stale_edit.status_code, 302)
+        self.assertTrue(stale_edit.headers["Location"].endswith("/"))
+
 
 if __name__ == "__main__":
     unittest.main()
