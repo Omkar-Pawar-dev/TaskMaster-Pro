@@ -192,6 +192,18 @@ class GoogleOAuthTests(unittest.TestCase):
             self.assertEqual(current_session["username"], "linked-member")
             self.assertEqual(current_session["role_level"], 1)
 
+    def test_linked_manager_can_sign_in_with_google(self):
+        user_id = self._create_user(
+            "linked-manager", role_level=2, google_sub="google-subject-1"
+        )
+        self._start_google()
+        response = self._finish_google()
+        self.assertEqual(response.status_code, 302)
+        with self.client.session_transaction() as current_session:
+            self.assertEqual(current_session["user_id"], user_id)
+            self.assertEqual(current_session["username"], "linked-manager")
+            self.assertEqual(current_session["role_level"], 2)
+
     def test_authenticated_user_can_link_google_with_csrf(self):
         user_id = self._create_user("password-member")
         self._start_google(link_user_id=user_id)
@@ -201,6 +213,16 @@ class GoogleOAuthTests(unittest.TestCase):
             user = db.session.get(User, user_id)
             self.assertEqual(user.google_sub, "google-subject-1")
             self.assertEqual(user.email, "member@example.test")
+
+    def test_manager_can_link_google(self):
+        user_id = self._create_user("manager-member", role_level=2)
+        self._start_google(link_user_id=user_id, role_level=2)
+        response = self._finish_google()
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            manager = db.session.get(User, user_id)
+            self.assertEqual(manager.google_sub, "google-subject-1")
+            self.assertEqual(manager.email, "member@example.test")
 
     def test_google_subject_already_linked_to_another_user_cannot_be_reused(self):
         self._create_user("first-member", google_sub="google-subject-1")
