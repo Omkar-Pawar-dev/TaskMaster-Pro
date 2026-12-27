@@ -98,13 +98,14 @@
                 });
 
                 delete form.dataset.warming;
-                restoreButtons();
                 if (ready) {
                     status.classList.add("d-none");
+                    // Keep submit buttons disabled after /healthz resolves to prevent double-submits on slow connections.
                     resumeSubmission();
                     return;
                 }
 
+                restoreButtons();
                 showStatus(
                     "The service is still unavailable. Your form was not sent.",
                     () => {

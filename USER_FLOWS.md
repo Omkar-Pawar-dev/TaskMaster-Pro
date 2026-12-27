@@ -47,7 +47,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Single-line WhatsApp-style composer with **More options** button (`#newTaskOptions`) stowing optional **Deadline** and **Flares** (max 3/task) out of sight until needed.
   - Clean, scannable task rows: primary text + right-aligned urgency pill, quiet metadata line (author, approved flare, timestamp, group link/badge, up to 3 flares, status pill), single quick **✓** button to mark complete, **Review** button for authorized reviewers (opens `#reviewTaskModal`), and a **`⋮`** menu opening `#editTaskModal` (text, deadline, flares, public-share toggle) or `#confirmModal` (delete).
 - **Groups tab (L1+, hidden from Guests):** Full-width clean group list + **New Group** modal button (L2+).
-- **Group workspace (`/groups/<id>`):** Full-width task board with a clickable WhatsApp-style header (**Group Info** button) opening a slide-over drawer containing the About section, Members list + Add/Remove, collapsible **Edit group name & about**, and **Delete Group…** modal trigger.
+- **Group workspace (`/groups/<id>`):** Full-width task board with a clickable WhatsApp-style header (**Group Info** button) opening a slide-over drawer containing the About section, Members list + Add/Remove, collapsible **Edit group name & about**, and **Delete Group…** modal trigger. Navigating to or submitting actions against a deleted/missing group redirects cleanly to `/` with an info flash instead of returning HTTP 404.
 - **History tab (Public | Groups segmented filter):**
   - **Public** stash shows completed tasks with `group_id IS NULL`.
   - **Groups** stash (L1+, hidden from Guests) shows completed tasks from visible groups — including tasks that had `"Also show on Public Board"` enabled (marked `"Shared publicly"` so Public and Group stashes remain cleanly separated).
@@ -64,4 +64,4 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Client script:** `app/static/js/service-warmup.js` (tested by `tests/service-warmup.test.mjs`).
   - Intercepts every `form[method="POST" i]` submit before sending form data.
   - Polls same-origin `/healthz` (10s timeout per request, 2s retry interval, 120s max wait).
-  - After 2.5s of delay, shows `#service-wake-status` wake-up notice and disables submit buttons until healthy.
+  - After 2.5s of delay, shows `#service-wake-status` wake-up notice and disables submit buttons until healthy; once `/healthz` is healthy, buttons stay disabled through form submission to prevent double-submits on slow connections (re-enabled only if the service stays unavailable).

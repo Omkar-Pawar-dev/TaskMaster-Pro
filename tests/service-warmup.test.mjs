@@ -102,7 +102,7 @@ test("waits for a healthy database before submitting a form once", async () => {
 
         assert.equal(prevented, true);
         assert.equal(form.submitCount, 1);
-        assert.equal(button.disabled, false);
+        assert.equal(button.disabled, true);
         assert.ok(status.parts.join("").includes("free service may be waking"));
     } finally {
         Date.now = originalNow;
