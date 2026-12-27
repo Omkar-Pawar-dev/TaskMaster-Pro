@@ -529,6 +529,171 @@ class TaskMasterAppTests(unittest.TestCase):
         guest_html = self.client.get("/").get_data(as_text=True)
         self.assertNotIn("Staff Eng", guest_html)
 
+    def test_l3_can_see_and_approve_own_flare(self):
+        with self.app.app_context():
+            superadmin = User(
+                username="visible_superadmin",
+                role_level=3,
+                flare_label="Workspace Owner",
+                flare_color="indigo",
+                flare_status="pending",
+            )
+            superadmin.set_password("pw")
+            db.session.add(superadmin)
+            db.session.commit()
+            superadmin_id = superadmin.id
+
+        with self.client.session_transaction() as current_session:
+            current_session["user_id"] = superadmin_id
+            current_session["role_level"] = 3
+            current_session["username"] = "visible_superadmin"
+
+        dashboard = self.client.get("/").get_data(as_text=True)
+        self.assertIn("visible_superadmin", dashboard)
+        self.assertIn(f"/flares/user/{superadmin_id}/approve", dashboard)
+        self.assertNotIn(f"/reset_password/{superadmin_id}", dashboard)
+
+        response = self.client.post(
+            f"/flares/user/{superadmin_id}/approve",
+            data={"review_note": "Verified"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            updated = db.session.get(User, superadmin_id)
+            self.assertEqual(updated.flare_status, "approved")
+            self.assertEqual(updated.flare_reviewed_by_id, superadmin_id)
+            self.assertEqual(updated.flare_review_note, "Verified")
+
+    def test_google_account_deletion_cleans_references_and_releases_identity(self):
+        with self.app.app_context():
+            superadmin = User(username="deletion_admin", role_level=3)
+            google_user = User(
+                username="google_user",
+                role_level=1,
+                google_sub="google-subject-to-release",
+                email="reusable@example.test",
+            )
+            another_user = User(username="another_user", role_level=1)
+            superadmin.set_password("pw")
+            google_user.set_password("pw")
+            another_user.set_password("pw")
+            db.session.add_all((superadmin, google_user, another_user))
+            db.session.commit()
+            superadmin_id = superadmin.id
+            google_user_id = google_user.id
+            another_user_id = another_user.id
+
+            group = Group(name="Membership", about="", created_by_id=another_user_id)
+            db.session.add(group)
+            db.session.commit()
+            group_id = group.id
+            db.session.add_all((
+                GroupMember(
+                    group_id=group_id,
+                    user_id=google_user_id,
+                    added_by_id=google_user_id,
+                ),
+                GroupMember(
+                    group_id=group_id,
+                    user_id=another_user_id,
+                    added_by_id=google_user_id,
+                ),
+                MessageFlare(
+                    name="Google Creator Flare",
+                    color="indigo",
+                    created_by_id=google_user_id,
+                ),
+                Todo(
+                    task="Referenced completion",
+                    user_id=another_user_id,
+                    completion_requested_by_id=google_user_id,
+                    completed_by_id=google_user_id,
+                ),
+            ))
+            another_user.flare_reviewed_by_id = google_user_id
+            db.session.commit()
+            todo_id = Todo.query.filter_by(task="Referenced completion").one().id
+            flare_id = MessageFlare.query.filter_by(
+                name="Google Creator Flare"
+            ).one().id
+
+        with self.client.session_transaction() as current_session:
+            current_session.clear()
+            current_session.update({
+                "user_id": superadmin_id,
+                "role_level": 3,
+                "username": "deletion_admin",
+            })
+        response = self.client.post(
+            f"/delete_user/{google_user_id}",
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(User, google_user_id))
+            self.assertIsNone(
+                db.session.get(User, another_user_id).flare_reviewed_by_id
+            )
+            self.assertEqual(
+                GroupMember.query.filter_by(
+                    group_id=group_id, user_id=google_user_id
+                ).count(),
+                0,
+            )
+            self.assertIsNone(
+                GroupMember.query.filter_by(
+                    group_id=group_id, user_id=another_user_id
+                ).one().added_by_id
+            )
+            self.assertIsNone(db.session.get(MessageFlare, flare_id).created_by_id)
+            todo = db.session.get(Todo, todo_id)
+            self.assertIsNone(todo.completion_requested_by_id)
+            self.assertIsNone(todo.completed_by_id)
+
+            replacement = User(
+                username="replacement_google_user",
+                role_level=1,
+                google_sub="google-subject-to-release",
+                email="reusable@example.test",
+            )
+            replacement.set_password("pw")
+            db.session.add(replacement)
+            db.session.commit()
+            self.assertIsNotNone(replacement.id)
+
+    def test_user_deletion_is_blocked_while_account_owns_tasks_or_groups(self):
+        with self.app.app_context():
+            superadmin = User(username="block_delete_admin", role_level=3)
+            member = User(username="content_owner", role_level=1)
+            superadmin.set_password("pw")
+            member.set_password("pw")
+            db.session.add_all((superadmin, member))
+            db.session.commit()
+            superadmin_id, member_id = superadmin.id, member.id
+            db.session.add_all((
+                Todo(task="Keep this task", user_id=member_id),
+                Group(name="Owned group", about="", created_by_id=member_id),
+            ))
+            db.session.commit()
+
+        with self.client.session_transaction() as current_session:
+            current_session.clear()
+            current_session.update({
+                "user_id": superadmin_id,
+                "role_level": 3,
+                "username": "block_delete_admin",
+            })
+        response = self.client.post(
+            f"/delete_user/{member_id}",
+            follow_redirects=True,
+        )
+        self.assertIn("owns 1 task(s) and 1 group(s)", response.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(User, member_id))
+            self.assertEqual(Todo.query.filter_by(user_id=member_id).count(), 1)
+            self.assertEqual(Group.query.filter_by(created_by_id=member_id).count(), 1)
+
     def test_ensure_schema_adds_user_flare_columns_idempotently(self):
         engine = create_engine("sqlite://")
         with engine.begin() as conn:
@@ -1028,12 +1193,13 @@ class SecurityTests(unittest.TestCase):
             db.session.commit()
             l3_id, l2_id, l2_other_id, l1_id = l3.id, l2.id, l2_other.id, l1.id
 
-        # L3 is hidden from the Users table even when signed in as L3
+        # L3 can see their own row, but cannot remove or reset their own account.
         with self.client.session_transaction() as session:
             session["user_id"] = l3_id
             session["role_level"] = 3
             session["username"] = "hidden_superadmin"
         dash_l3 = self.client.get("/").get_data(as_text=True)
+        self.assertIn("hidden_superadmin", dash_l3)
         self.assertNotIn(f"/delete_user/{l3_id}", dash_l3)
         self.assertNotIn(f"/reset_password/{l3_id}", dash_l3)
 

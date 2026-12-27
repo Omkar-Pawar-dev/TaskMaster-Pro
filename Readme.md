@@ -39,7 +39,7 @@ TaskMaster Pro is a shared task board with authentication, self-service account 
 | Guest | `0` | View the shared dashboard (read-only) |
 | Standard User | `1` | Self-signup with username/password or Google on `/login`; create tasks, edit/delete **own** tasks, view others' tasks, change own password |
 | Manager | `2` | Standard access plus edit/delete any task and manage or remove existing Level 1 users; cannot create accounts or promote users to Level 2 |
-| Superadmin | `3` | Full access, including promoting Level 1 users to Manager, managing roles, removing lower-level users, and resetting passwords; cannot create accounts |
+| Superadmin | `3` | Full access, including promoting Level 1 users to Manager, managing roles, approving their own role flare, removing lower-level users, and resetting passwords; cannot create accounts |
 
 Managers cannot delete users at or above their role level.
 
@@ -65,6 +65,8 @@ The application refuses to start without PostgreSQL, a session secret, and initi
 ### Optional Google sign-in
 
 To enable Google sign-in and account linking, set both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Render's environment settings. Register `https://<your-service-host>/auth/google/callback` as an authorized redirect URI for the Google OAuth client. If either setting is missing, Google controls stay unavailable. Never commit the client secret.
+
+Google Cloud's **Test users** list controls access only while the OAuth consent screen's publishing status is **Testing**; it is not a history of accounts created in TaskMaster Pro. New Google signups are stored in this app and are not added to the Google Cloud list. This app does not maintain a separate email allowlist.
 
 ### Connect Render to CI/CD
 
