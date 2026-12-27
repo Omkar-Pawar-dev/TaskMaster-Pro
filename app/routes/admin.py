@@ -46,10 +46,72 @@ def create_user():
     return redirect(url_for('tasks.index'))
 
 
+@admin_bp.route('/users/<int:user_id>/role', methods=['POST'])
+@requires_level(1)
+def change_user_role(user_id):
+    actor_id = session.get('user_id')
+    actor_level = int(session.get('role_level', 0))
+
+    raw_level = (request.form.get('new_level') or '').strip()
+    try:
+        new_level = int(raw_level)
+    except (TypeError, ValueError):
+        flash("Please select a valid role level.", "error")
+        return redirect(url_for('tasks.index'))
+
+    # Strictly disallow L0 (no L1 -> L0 downgrade) and L3 (only 1 Superadmin allowed).
+    if new_level == 0:
+        flash("Accounts cannot be downgraded to Guest (Level 0).", "error")
+        return redirect(url_for('tasks.index'))
+    if new_level >= 3:
+        flash("Upgrading an account to Superadmin (Level 3) is blocked; only one Superadmin is allowed.", "error")
+        return redirect(url_for('tasks.index'))
+    if new_level not in (1, 2):
+        flash("Invalid role level selected.", "error")
+        return redirect(url_for('tasks.index'))
+
+    target_user = db.session.get(User, user_id)
+    if not target_user or (target_user.role_level >= 3 and target_user.id != actor_id):
+        flash("User not found.", "info")
+        return redirect(url_for('tasks.index'))
+
+    if target_user.id == actor_id:
+        # Self changes are downgrade-only.
+        if new_level >= actor_level:
+            flash("You cannot upgrade your own role level.", "error")
+            return redirect(url_for('tasks.index'))
+        if actor_level >= 3 and User.query.filter_by(role_level=3).count() <= 1:
+            flash("Cannot downgrade the only Superadmin account.", "error")
+            return redirect(url_for('tasks.index'))
+        target_user.role_level = new_level
+        db.session.commit()
+        session['role_level'] = new_level
+        flash(f"Your account has been downgraded to Level {new_level}.", "info")
+        return redirect(url_for('tasks.index'))
+
+    # Modifying another user requires strictly higher privilege.
+    if actor_level <= target_user.role_level:
+        flash("Unauthorized: you can only change the role of lower-level users.", "error")
+        return redirect(url_for('tasks.index'))
+
+    if target_user.role_level == new_level:
+        flash(f"'{target_user.username}' is already Level {new_level}.", "info")
+        return redirect(url_for('tasks.index'))
+
+    action_label = "upgraded" if new_level > target_user.role_level else "downgraded"
+    target_user.role_level = new_level
+    db.session.commit()
+    flash(f"User '{target_user.username}' {action_label} to Level {new_level}.", "success")
+    return redirect(url_for('tasks.index'))
+
+
 @admin_bp.route('/reset_password/<int:user_id>', methods=['POST'])
 @requires_level(3)
 def reset_password(user_id):
-    target_user = db.get_or_404(User, user_id)
+    target_user = db.session.get(User, user_id)
+    if not target_user:
+        flash("User not found.", "info")
+        return redirect(url_for('tasks.index'))
     new_pass = request.form.get('new_password') or ''
 
     if new_pass.strip():
@@ -66,7 +128,11 @@ def reset_password(user_id):
 @requires_level(2)
 def delete_user(user_id):
     admin_level = int(session.get('role_level', 0))
-    target_user = db.get_or_404(User, user_id)
+    target_user = db.session.get(User, user_id)
+
+    if not target_user or (target_user.role_level >= 3 and admin_level < 3):
+        flash("User not found.", "info")
+        return redirect(url_for('tasks.index'))
 
     if admin_level <= target_user.role_level:
         flash("Unauthorized: you cannot remove a user of equal or higher level.", "error")

@@ -124,7 +124,11 @@ def request_user_flare():
 @flares_bp.route("/flares/user/<int:user_id>/approve", methods=["POST"])
 @requires_level(2)
 def approve_user_flare(user_id):
-    target_user = db.get_or_404(User, user_id)
+    actor_level = int(session.get("role_level", 0))
+    target_user = db.session.get(User, user_id)
+    if not target_user or (target_user.role_level >= 3 and actor_level < 3):
+        flash("User not found.", "info")
+        return redirect(url_for("tasks.index"))
     if not target_user.flare_label:
         flash("This user has no flare pending approval.", "info")
         return redirect(url_for("tasks.index"))
@@ -142,7 +146,11 @@ def approve_user_flare(user_id):
 @flares_bp.route("/flares/user/<int:user_id>/reject", methods=["POST"])
 @requires_level(2)
 def reject_user_flare(user_id):
-    target_user = db.get_or_404(User, user_id)
+    actor_level = int(session.get("role_level", 0))
+    target_user = db.session.get(User, user_id)
+    if not target_user or (target_user.role_level >= 3 and actor_level < 3):
+        flash("User not found.", "info")
+        return redirect(url_for("tasks.index"))
     if not target_user.flare_label:
         flash("This user has no flare pending review.", "info")
         return redirect(url_for("tasks.index"))

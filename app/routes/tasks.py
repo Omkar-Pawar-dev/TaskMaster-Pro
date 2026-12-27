@@ -221,7 +221,12 @@ def index():
         tasks, now, sort_mode, user_id=user_id, role_level=role_level
     )
 
-    all_users = User.query.order_by(User.role_level.desc(), User.username.asc()).all()
+    # Hide Superadmin (L3) accounts from the Users table and approval queues on the frontend.
+    all_users = (
+        User.query.filter(User.role_level < 3)
+        .order_by(User.role_level.desc(), User.username.asc())
+        .all()
+    )
     message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
     pending_flare_users = [
         u for u in all_users if u.flare_label and u.flare_status == "pending"
