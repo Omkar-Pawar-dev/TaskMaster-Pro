@@ -25,6 +25,11 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Username (`autocomplete="username"`, `spellcheck="false"`, whitespace-trimmed) + Password (`autocomplete="current-password"`, accessible show/hide toggle).
   - Missing credentials → HTTP `400` + error flash. Invalid credentials → HTTP `401` + error flash. Malformed optional `role` value → HTTP `400` + error flash.
   - No hardcoded credential hints are shown.
+- **Google sign-in (`GET /login/google` → `GET /auth/google/callback`):**
+  - The **Sign in with Google** control is shown only when both server-side Google OAuth credentials are configured. Partial configuration is clearly reported without displaying credential values.
+  - Uses the server-side OIDC authorization-code flow with state and S256 PKCE; only a verified Google email is accepted.
+  - An already-linked L1/L2 account signs in. A new identity must choose a unique username and creates an L1 account. Matching email addresses never link accounts automatically; Google linking requires an authenticated Account action.
+  - Google OAuth cannot create or link L3 accounts. L3 users continue using password sign-in.
 - **Self-service L1 account creation (`POST /register`):**
   - Available directly from the **Create Account** tab on `/login`.
   - Always creates a **Level 1 (Standard User)** account server-side (ignores any client-supplied role).
@@ -56,6 +61,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
   - Identity summary card with initials avatar and role badge.
   - **My Role Flare** card (L1+) showing current status (`Approved` / `Pending approval` / `Rejected`) + optional reviewer note; submitting or editing always resets status to **Pending** and hides the badge publicly until L2+ re-approves (blank clears it).
   - **Change My Password** form (L1+) with show/hide toggles and live match status feedback (after user types in confirm field).
+  - **Google account** section for L1/L2: shows the linked Google email without offering replacement, or provides a CSRF-protected **Link Google account** action (`POST /account/google/link`) when Google OAuth is configured. Linking requires the already authenticated account, rejects identities linked to another user, and never matches accounts by email. L3 and Guest accounts have no Google-link control.
   - Read-only notice + **Sign in with an account** link for Guests (L0).
   - **Role Level** card (L2 only): lets a Manager step down to Level 1 (User) via confirmation modal, updating their session immediately. L1 cannot downgrade to L0; sole L3 cannot self-downgrade.
   - **Security** card listing security-only protections (CSRF tokens, strict CSP, HTTPS-only `HttpOnly`/`SameSite=Lax` cookies with 12-hour lifetime, salted password hashing, parameterized ORM SQLi protection, and URL injection guards). Workspace feature overview lives on `/login` and `Readme.md`.

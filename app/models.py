@@ -24,6 +24,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
+    google_sub = db.Column(db.String(64), unique=True, nullable=True)
+    email = db.Column(db.String(254), nullable=True)
     # 1 (User), 2 (Manager), 3 (Superadmin)
     role_level = db.Column(db.Integer, CheckConstraint('role_level >= 1 AND role_level <= 3'), nullable=False)
     # Single active user role flare (hidden publicly until approved by L2+)

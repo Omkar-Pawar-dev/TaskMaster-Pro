@@ -99,3 +99,9 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Prioritize **showing tasks, adding tasks, and task counts** on primary screens; stow rare-use workflows (deadline/flare/public editing, completion review, group creation, member management, user creation, flare moderation, and message flare management) behind compact single-button modals, dropdown menus, and the **Group Info** slide-over drawer.
 - Remove stale 48-hour auto-expiry copy from `/login` so new visitors understand TaskMaster Pro's actual features within seconds.
 - Keep all modal binding strictly in `app/static/js/ui.js` to preserve the strict `Content-Security-Policy`.
+
+## 2026-12-27 — Google OIDC sign-in and explicit account linking
+
+- Enable Google sign-in/linking only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured; use Authlib's server-side OIDC authorization-code flow with state and S256 PKCE, and reject unverified email claims.
+- Identify linked accounts by Google's unique `sub`, never by email matching. Linking is initiated only by the already authenticated L1/L2 account through a CSRF-protected Account action; never replace an existing Google identity.
+- New Google identities require a user-chosen unique username and always create L1 accounts. Do not expose Google sign-in/linking for L3 accounts; retain password access for Superadmins.
