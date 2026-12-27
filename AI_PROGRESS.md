@@ -4,11 +4,11 @@ Use this log to resume multi-step engineering work across agent sessions. Keep e
 
 Always update **both** the Build Progress table below **and** the Details section on every completed step.
 
-// the system crashes if deleting an acc linked to google ensure when deleting an acc linked to google free that email for reuse to create another acc
 ## Build Progress
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Fix Google account deletion and L3 visibility/flare review | `omgp9308-merge-unmerged-branches` (`13b87a4ad4f46f4d18819466c74db36430fb22ed`) | Complete | Local only; not pushed or promoted | Google tester list is not a signup history; no app-side allowlist added. Deletion is blocked when an account owns tasks/groups; allowed deletion clears nullable references and memberships, releasing Google identity/email. Signed-in L3 can see their own row and approve their pending flare; other L3 accounts stay hidden. Compileall OK; Python unittest 4 files / 45 tests (44 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 46 cases (45 passed, 1 skipped). |
 | 2026-12-27 | Explain Google OAuth tester-list denials | `omgp9308-merge-unmerged-branches` (`c596b3f7c709164dc86f68044b3266d176b38e46`) | Complete | Local only; not pushed or promoted | Added a small test-mode note beneath Google sign-in and a clearer `access_denied` callback message; updated user-flow docs and regression coverage. No Google Cloud tester-list change. Compileall OK; Python unittest 4 files / 42 tests (41 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 43 discovered cases (42 passed, 1 skipped). |
 | 2026-12-27 | Fix Authlib startup dependency on Render | `omgp9308-merge-unmerged-branches` (`5cff3629b0241159866f1cfdc0bd2838acb84f04`) | Complete | Local only; not pushed or promoted | Pinned `requests==2.32.5`, required when Authlib initializes its Flask requests client, and added an OAuth-enabled app initialization regression test. Compileall OK; Python unittest 4 files / 42 tests (41 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 43 discovered cases (42 passed, 1 skipped). |
 | 2026-12-27 | Replace Google OAuth mocks with opt-in live smoke test | `omgp9308-merge-unmerged-branches` (`d1071bab6cbc346436721cc2a0cf1241c723793f`) | Complete | Local only; not pushed or promoted | Removed the fake Google provider and mocked Authlib exchanges. Added an opt-in smoke test against the deployed app, checking its real Google authorization redirect, state, S256 PKCE, and callback URI; Render retains provider credentials. Compileall OK; Python unittest 4 files / 41 tests (40 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 42 discovered cases (41 passed, 1 skipped). Live smoke was skipped because `GOOGLE_OAUTH_LIVE_URL` was not set. |
@@ -68,6 +68,12 @@ Always update **both** the Build Progress table below **and** the Details sectio
   - *Render-Neon production recovery:* Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
 
 ## Details
+
+### 2026-12-27 — Google account deletion and L3 visibility/flare review
+- **Branch / commit:** `omgp9308-merge-unmerged-branches`; `13b87a4ad4f46f4d18819466c74db36430fb22ed`.
+- **Confirmed policy:** Rely on Google Cloud's consent-screen Testing status for tester restrictions; the Test users list is not a signup log and the app does not duplicate it with an email allowlist. Show the signed-in L3's own Users row and pending flare for self-review while keeping other L3 accounts hidden. Block deletion when an account owns tasks or groups; on allowed deletion, clear nullable references and memberships so its Google subject/email can be reused.
+- **Tests / verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` — 4 Python test files / 45 tests (44 passed, 1 skipped); `node --test tests/service-warmup.test.mjs` — 1 file / 1 test passed. Total: 5 test files / 46 discovered cases (45 passed, 1 skipped).
+- **Push / promotion:** Local only; not pushed to `origin/dev`, promoted to `master`, or deployed.
 
 ### 2026-12-27 — Explain Google OAuth tester-list denials
 - **Branch / commit:** `omgp9308-merge-unmerged-branches`; `c596b3f7c709164dc86f68044b3266d176b38e46`.
