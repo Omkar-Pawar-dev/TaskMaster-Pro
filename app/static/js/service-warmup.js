@@ -98,10 +98,7 @@
                 });
 
                 delete form.dataset.warming;
-                // Keep submit buttons disabled after /healthz resolves so a
-                // slow connection cannot trigger a double-submit 404. Buttons
-                // are re-enabled by the page reload (non-AJAX forms) or by
-                // ajax.js after the fetch completes (AJAX forms).
+                restoreButtons();
                 if (ready) {
                     status.classList.add("d-none");
                     resumeSubmission();
