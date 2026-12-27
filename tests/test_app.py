@@ -960,6 +960,87 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(stale_edit.status_code, 302)
         self.assertTrue(stale_edit.headers["Location"].endswith("/"))
 
+    def test_role_upgrade_downgrade_rules_and_l3_hidden(self):
+        with self.app.app_context():
+            l3 = User(username="hidden_superadmin", role_level=3)
+            l3.set_password("pw")
+            l2 = User(username="mgr_role", role_level=2)
+            l2.set_password("pw")
+            l2_other = User(username="mgr_other", role_level=2)
+            l2_other.set_password("pw")
+            l1 = User(username="user_role", role_level=1)
+            l1.set_password("pw")
+            db.session.add_all([l3, l2, l2_other, l1])
+            db.session.commit()
+            l3_id, l2_id, l2_other_id, l1_id = l3.id, l2.id, l2_other.id, l1.id
+
+        # L3 is hidden from the Users table even when signed in as L3
+        with self.client.session_transaction() as session:
+            session["user_id"] = l3_id
+            session["role_level"] = 3
+            session["username"] = "hidden_superadmin"
+        dash_l3 = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn(f"/delete_user/{l3_id}", dash_l3)
+        self.assertNotIn(f"/reset_password/{l3_id}", dash_l3)
+
+        # Sole L3 cannot self-downgrade to L2 or L1
+        token = self._get_csrf_token("/")
+        self.client.post(f"/users/{l3_id}/role", data={"csrf_token": token, "new_level": "2"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l3_id).role_level, 3)
+
+        # L3 upgrades L1 -> L2, then downgrades L2 -> L1
+        self.client.post(f"/users/{l1_id}/role", data={"csrf_token": token, "new_level": "2"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l1_id).role_level, 2)
+        self.client.post(f"/users/{l1_id}/role", data={"csrf_token": token, "new_level": "1"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l1_id).role_level, 1)
+
+        # Upgrading L2 -> L3 is blocked (only 1 Superadmin allowed)
+        self.client.post(f"/users/{l2_id}/role", data={"csrf_token": token, "new_level": "3"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_id).role_level, 2)
+
+        # Downgrading L1 -> L0 is strictly blocked
+        self.client.post(f"/users/{l1_id}/role", data={"csrf_token": token, "new_level": "0"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l1_id).role_level, 1)
+
+        # L2 cannot upgrade self to L3, cannot modify another L2, and L3 is hidden in Users tab
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = l2_id
+            session["role_level"] = 2
+            session["username"] = "mgr_role"
+        dash_l2 = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("hidden_superadmin", dash_l2)
+        token = self._get_csrf_token("/")
+        self.client.post(f"/users/{l2_id}/role", data={"csrf_token": token, "new_level": "3"})
+        self.client.post(f"/users/{l2_other_id}/role", data={"csrf_token": token, "new_level": "1"})
+        self.client.post(f"/users/{l3_id}/role", data={"csrf_token": token, "new_level": "1"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_id).role_level, 2)
+            self.assertEqual(db.session.get(User, l2_other_id).role_level, 2)
+            self.assertEqual(db.session.get(User, l3_id).role_level, 3)
+
+        # L2 can self-downgrade to L1 and session role_level updates immediately
+        self.client.post(f"/users/{l2_id}/role", data={"csrf_token": token, "new_level": "1"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_id).role_level, 1)
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["role_level"], 1)
+
+        # L1 cannot self-downgrade to L0
+        self.client.post(f"/users/{l2_id}/role", data={"csrf_token": token, "new_level": "0"})
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_id).role_level, 1)
+
+    def test_url_injection_guard_blocks_control_chars_and_bad_paths(self):
+        self.assertEqual(self.client.get("/?sort=deadline%0d%0aSet-Cookie:evil=1").status_code, 400)
+        self.assertEqual(self.client.get("/?foo=%00bar").status_code, 400)
+        self.assertEqual(self.client.get("/groups/1%5c..%5cadmin").status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

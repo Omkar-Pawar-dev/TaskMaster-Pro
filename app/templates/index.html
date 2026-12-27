@@ -601,7 +601,28 @@
                                         </span>
                                     </td>
                                     <td class="text-end pe-4">
-                                        <div class="d-inline-flex align-items-center gap-2">
+                                        <div class="d-inline-flex align-items-center gap-2 flex-wrap justify-content-end">
+                                            {% if role_level == 3 and u.role_level == 1 %}
+                                            <button type="button" class="btn btn-sm btn-outline-success fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                data-confirm-title="Upgrade {{ u.username }} to Manager?"
+                                                data-confirm-body="They will gain Level 2 Manager permissions."
+                                                data-confirm-action="{{ url_for('admin.change_user_role', user_id=u.id) }}"
+                                                data-confirm-new-level="2"
+                                                data-confirm-cta="Upgrade to L2">
+                                                Upgrade
+                                            </button>
+                                            {% elif role_level == 3 and u.role_level == 2 %}
+                                            <button type="button" class="btn btn-sm btn-outline-warning fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                data-confirm-title="Downgrade {{ u.username }} to User?"
+                                                data-confirm-body="They will move from Level 2 (Manager) to Level 1 (User)."
+                                                data-confirm-action="{{ url_for('admin.change_user_role', user_id=u.id) }}"
+                                                data-confirm-new-level="1"
+                                                data-confirm-cta="Downgrade to L1">
+                                                Downgrade
+                                            </button>
+                                            {% endif %}
                                             {% if role_level == 3 %}
                                             <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
                                                 data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
@@ -725,6 +746,26 @@
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-tm-primary px-3" style="min-height: 36px;">Submit</button>
                             </form>
+                        </div>
+                        {% endif %}
+
+                        {% if role_level == 2 and current_user_obj %}
+                        <div class="tm-card p-4 mb-3">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <h3 class="h6 fw-bold mb-1">Role Level</h3>
+                                    <p class="small text-secondary mb-0">Step down to Level 1 (User). A Superadmin must restore Manager access later.</p>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-warning fw-semibold"
+                                    data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                    data-confirm-title="Downgrade your account to Level 1?"
+                                    data-confirm-body="You will lose Manager (L2) permissions immediately. You can still manage your own tasks."
+                                    data-confirm-action="{{ url_for('admin.change_user_role', user_id=current_user_obj.id) }}"
+                                    data-confirm-new-level="1"
+                                    data-confirm-cta="Downgrade to L1">
+                                    Downgrade to L1
+                                </button>
+                            </div>
                         </div>
                         {% endif %}
 
@@ -998,6 +1039,7 @@
                     <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
                     <form id="confirmModalForm" method="POST" action="">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="new_level" id="confirmModalNewLevel" value="">
                         <button type="submit" class="btn btn-danger fw-semibold px-3" id="confirmModalCta" style="min-height: 44px; border-radius: 8px;">Confirm</button>
                     </form>
                 </div>
