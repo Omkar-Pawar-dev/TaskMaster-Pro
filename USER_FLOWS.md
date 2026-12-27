@@ -28,6 +28,7 @@ Update this file on every code change that adds, removes, or changes any user-fa
 - **Google sign-in (`GET /login/google` → `GET /auth/google/callback`):**
   - The **Sign in with Google** control is shown only when both server-side Google OAuth credentials are configured. Partial configuration is clearly reported without displaying credential values.
   - Uses the server-side OIDC authorization-code flow with state and S256 PKCE; only a verified Google email is accepted.
+  - Shows a short test-mode note under the Google control; an `access_denied` callback explains that the email may not be on the tester list and advises contacting the developer.
   - An already-linked L1/L2 account signs in. A new identity must choose a unique username and creates an L1 account. Matching email addresses never link accounts automatically; Google linking requires an authenticated Account action.
   - Google OAuth cannot create or link L3 accounts. L3 users continue using password sign-in.
 - **Self-service L1 account creation (`POST /register`):**
