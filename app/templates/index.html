@@ -619,7 +619,7 @@
                                                 Downgrade
                                             </button>
                                             {% endif %}
-                                            {% if role_level == 3 %}
+                                            {% if role_level == 3 and u.role_level < 3 %}
                                             <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
                                                 data-bs-toggle="modal" data-bs-target="#resetPasswordModal"
                                                 data-reset-user="{{ u.username }}"
@@ -631,7 +631,7 @@
                                             <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
                                                 data-bs-toggle="modal" data-bs-target="#confirmModal"
                                                 data-confirm-title="Remove {{ u.username }}?"
-                                                data-confirm-body="This user will lose access immediately. Their account cannot be recovered."
+                                                data-confirm-body="This user will lose access immediately. Accounts that own tasks or groups must have that content handled before removal."
                                                 data-confirm-action="{{ url_for('admin.delete_user', user_id=u.id) }}"
                                                 data-confirm-cta="Remove User">
                                                 Remove

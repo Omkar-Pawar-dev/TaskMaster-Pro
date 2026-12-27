@@ -221,9 +221,11 @@ def index():
         tasks, now, sort_mode, user_id=user_id, role_level=role_level
     )
 
-    # Hide Superadmin (L3) accounts from the Users table and approval queues on the frontend.
+    # Keep other Superadmins hidden while allowing the current one to manage their own account.
     all_users = (
-        User.query.filter(User.role_level < 3)
+        User.query.filter(
+            (User.role_level < 3) | (User.id == user_id)
+        )
         .order_by(User.role_level.desc(), User.username.asc())
         .all()
     )

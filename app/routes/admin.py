@@ -1,5 +1,5 @@
 from flask import Blueprint, request, session, redirect, url_for, flash
-from app.models import User
+from app.models import Group, GroupMember, MessageFlare, Todo, User
 from app import db
 from app.decorators import requires_level
 
@@ -103,6 +103,35 @@ def delete_user(user_id):
         flash("Unauthorized: you cannot remove a user of equal or higher level.", "error")
         return redirect(url_for('tasks.index'))
 
+    owned_task_count = Todo.query.filter_by(user_id=target_user.id).count()
+    owned_group_count = Group.query.filter_by(created_by_id=target_user.id).count()
+    if owned_task_count or owned_group_count:
+        flash(
+            f"Cannot remove '{target_user.username}': the account owns "
+            f"{owned_task_count} task(s) and {owned_group_count} group(s). "
+            "Resolve these owned records before deleting the account.",
+            "error",
+        )
+        return redirect(url_for('tasks.index'))
+
+    GroupMember.query.filter_by(user_id=target_user.id).delete(
+        synchronize_session=False
+    )
+    GroupMember.query.filter_by(added_by_id=target_user.id).update(
+        {"added_by_id": None}, synchronize_session=False
+    )
+    MessageFlare.query.filter_by(created_by_id=target_user.id).update(
+        {"created_by_id": None}, synchronize_session=False
+    )
+    Todo.query.filter_by(completion_requested_by_id=target_user.id).update(
+        {"completion_requested_by_id": None}, synchronize_session=False
+    )
+    Todo.query.filter_by(completed_by_id=target_user.id).update(
+        {"completed_by_id": None}, synchronize_session=False
+    )
+    User.query.filter_by(flare_reviewed_by_id=target_user.id).update(
+        {"flare_reviewed_by_id": None}, synchronize_session=False
+    )
     db.session.delete(target_user)
     db.session.commit()
     flash(f"User '{target_user.username}' removed.", "success")
