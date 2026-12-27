@@ -8,6 +8,7 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Replace Google OAuth mocks with opt-in live smoke test | `omgp9308-merge-unmerged-branches` (`d1071bab6cbc346436721cc2a0cf1241c723793f`) | Complete | Local only; not pushed or promoted | Removed the fake Google provider and mocked Authlib exchanges. Added an opt-in smoke test against the deployed app, checking its real Google authorization redirect, state, S256 PKCE, and callback URI; Render retains provider credentials. Compileall OK; Python unittest 4 files / 41 tests (40 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 42 discovered cases (41 passed, 1 skipped). Live smoke was skipped because `GOOGLE_OAUTH_LIVE_URL` was not set. |
 | 2026-12-27 | Restrict L1 → L2 promotion to L3 | `omgp9308-merge-unmerged-branches` (`0459e5fb758e9bc72703de70768ba48ef9bd8e2f`) | Complete | Local only; not pushed or promoted | Require the acting account's current database role to be L3 before promoting L1 to L2. Password and Google signup remain L1-only; OAuth signup requires a chosen username. Added L2-denial, L3-success, and stale-session regression coverage; clarified role docs. Compileall OK; Python unittest 4 files / 54 tests; Node 1 file / 1 test; total 5 files / 55 tests. |
 | 2026-12-27 | Restrict account creation to sign-up | `omgp9308-merge-unmerged-branches` (`076c0797c366f9b2db73ffcc94dff2ea43d51387`) | Complete | Local only; not pushed or promoted | Removed the L2+ account-creation endpoint and Users-tab **Add User** action. Public password and Google sign-up remain; initial Superadmin seeding remains a production bootstrap. Updated role docs and added L2/L3 denial coverage. Compileall OK; Python unittest 4 files / 53 tests; Node 1 file / 1 test; total 5 files / 54 tests. |
 | 2026-12-27 | Google OAuth sign-in & explicit account linking | `omgp9308-merge-unmerged-branches` (feature `d3342c378a5ea1abcf27f2001b9241b7ce7ab2e6`; follow-up `03f964a8603070da74e4a04b663d3d2266b0b0fe`) | Complete | Local only; not pushed or promoted | Added Authlib OIDC sign-in/signup, CSRF-protected L1/L2 Account linking, verified-email and state/S256 PKCE checks, L1-only username-chosen signup, identity collision protections, schema changes, UI, manager-flow regression tests, and optional provider setup docs. Compileall OK; Python unittest 4 files / 52 tests; Node 1 file / 1 test; total 5 files / 53 tests. |
@@ -64,6 +65,12 @@ Always update **both** the Build Progress table below **and** the Details sectio
   - *Render-Neon production recovery:* Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
 
 ## Details
+
+### 2026-12-27 — Replace Google OAuth mocks with opt-in live smoke test
+- **Branch / commit:** `omgp9308-merge-unmerged-branches`; `d1071bab6cbc346436721cc2a0cf1241c723793f`.
+- **Testing approach:** Removed the fake Google provider and mocked Authlib metadata/token-exchange tests. Added an opt-in smoke test that targets the deployed app via `GOOGLE_OAUTH_LIVE_URL` and checks the real redirect to Google's authorization endpoint, OIDC scope, state, S256 challenge, and callback URI. Provider credentials remain in Render. The smoke test does not complete consent or token exchange; the complete sign-in still requires a browser check.
+- **Tests / verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` — 4 Python test files / 41 tests (40 passed, 1 skipped); `node --test tests/service-warmup.test.mjs` — 1 file / 1 test passed. Total: 5 files / 42 discovered test cases (41 passed, 1 skipped). The live smoke test was skipped because `GOOGLE_OAUTH_LIVE_URL` was not set.
+- **Push / promotion:** Local only; not pushed to `origin/dev`, promoted to `master`, or deployed.
 
 ### 2026-12-27 — Restrict L1 → L2 promotion to L3
 - **Branch / commit:** `omgp9308-merge-unmerged-branches`; `0459e5fb758e9bc72703de70768ba48ef9bd8e2f`.
