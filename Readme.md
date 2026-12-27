@@ -23,6 +23,7 @@ TaskMaster Pro is a shared task board with authentication, self-service account 
 
 - **Shared task board** with quick-add composer, inline editing, live 48-hour expiry countdown pills, and friendly empty states
 - **Self-service Level 1 signup** directly on the sign-in page (`POST /register`) with duplicate-username checks and live password-match feedback
+- **Optional Google sign-in** with user-chosen usernames for new Level 1 accounts and explicit Google linking for existing Level 1/2 accounts
 - **Owner-scoped task CRUD** for Level 1 users (edit/delete your own tasks; view others' tasks read-only)
 - **Automatic role resolution** on sign-in (no role dropdown required), dedicated read-only Guest entry, and password visibility toggles
 - **Light / Dark theme control** on both sign-in and dashboard screens (persisted in `localStorage`, respects system preference)
@@ -36,9 +37,9 @@ TaskMaster Pro is a shared task board with authentication, self-service account 
 | Role | Level | Capabilities |
 | --- | :---: | --- |
 | Guest | `0` | View the shared dashboard (read-only) |
-| Standard User | `1` | Self-signup on `/login`; create tasks, edit/delete **own** tasks, view others' tasks, change own password |
-| Manager | `2` | Standard access plus edit/delete any task and create/remove Level 1 users |
-| Superadmin | `3` | Full access, including creating Level 2 managers, removing lower-level users, and resetting passwords |
+| Standard User | `1` | Self-signup with username/password or Google on `/login`; create tasks, edit/delete **own** tasks, view others' tasks, change own password |
+| Manager | `2` | Standard access plus edit/delete any task and manage or remove existing Level 1 users; cannot create accounts or promote users to Level 2 |
+| Superadmin | `3` | Full access, including promoting Level 1 users to Manager, managing roles, removing lower-level users, and resetting passwords; cannot create accounts |
 
 Managers cannot delete users at or above their role level.
 
@@ -60,6 +61,10 @@ The Render Blueprint creates a free web service. Connect it to an external Postg
 | `SUPERADMIN_PASS` | Set during Blueprint setup | Initial superadmin password |
 
 The application refuses to start without PostgreSQL, a session secret, and initial superadmin credentials. SQLite and debug-server fallbacks are not supported in production. Use the provider's pooled PostgreSQL URL with TLS enabled; keep the URL only in Render's environment settings.
+
+### Optional Google sign-in
+
+To enable Google sign-in and account linking, set both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Render's environment settings. Register `https://<your-service-host>/auth/google/callback` as an authorized redirect URI for the Google OAuth client. If either setting is missing, Google controls stay unavailable. Never commit the client secret.
 
 ### Connect Render to CI/CD
 

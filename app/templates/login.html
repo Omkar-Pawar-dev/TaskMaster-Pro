@@ -77,12 +77,13 @@
             </div>
 
             <h2 class="h4 fw-bold mb-1" id="auth-heading">
-                {% if auth_mode == 'register' %}Create your L1 account{% else %}Sign in to your workspace{% endif %}
+                {% if auth_mode == 'register' %}Create your L1 account{% elif auth_mode == 'google_username' %}Choose your username{% else %}Sign in to your workspace{% endif %}
             </h2>
             <p class="text-secondary small mb-3" id="auth-subheading">
-                {% if auth_mode == 'register' %}Sign up for free Standard (L1) access to create and manage your own tasks.{% else %}Enter your account credentials or create a new Level 1 account.{% endif %}
+                {% if auth_mode == 'register' %}Sign up for free Standard (L1) access to create and manage your own tasks.{% elif auth_mode == 'google_username' %}Your verified Google email is {{ pending_google_email }}. Choose a username for your new Level 1 account.{% else %}Enter your account credentials or create a new Level 1 account.{% endif %}
             </p>
 
+            {% if auth_mode != 'google_username' %}
             <!-- Sign In / Create Account Switcher -->
             <ul class="nav tm-nav-tabs nav-fill mb-4" id="authTabs" role="tablist">
                 <li class="nav-item" role="presentation">
@@ -102,6 +103,7 @@
                     </button>
                 </li>
             </ul>
+            {% endif %}
 
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -119,8 +121,27 @@
             {% endif %}
             {% endwith %}
 
+            {% if google_oauth_partial_config %}
+            <div class="alert tm-alert-info py-2 px-3 mb-3" role="status" aria-live="polite">
+                Google sign-in is unavailable because its server configuration is incomplete. Contact your administrator.
+            </div>
+            {% endif %}
+
             <div id="service-wake-status" class="alert tm-alert-info d-none py-2 px-3 mb-3" role="status" aria-live="polite"></div>
 
+            {% if auth_mode == 'google_username' %}
+            <form method="POST" action="{{ url_for('auth.google_choose_username') }}" aria-label="Choose username for Google account">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="flow" value="{{ google_signup_flow }}">
+                <div class="mb-3">
+                    <label for="googleUsername" class="form-label">Choose a username</label>
+                    <input type="text" id="googleUsername" name="username" class="form-control"
+                        value="{{ google_username or '' }}" maxlength="80" autocomplete="username"
+                        spellcheck="false" autocorrect="off" autocapitalize="none" required autofocus>
+                </div>
+                <button type="submit" class="btn btn-tm-primary w-100">Create Level 1 Account</button>
+            </form>
+            {% else %}
             <div class="tab-content" id="authTabsContent">
                 <!-- Sign In Form -->
                 <div class="tab-pane fade {% if auth_mode != 'register' %}show active{% endif %}" id="signin-pane" role="tabpanel" aria-labelledby="signin-tab">
@@ -215,6 +236,15 @@
                 </div>
             </div>
 
+            {% if google_oauth_enabled %}
+            <a href="{{ url_for('auth.google_login') }}"
+                class="btn btn-tm-secondary w-100 d-inline-flex align-items-center justify-content-center gap-2 mt-3"
+                aria-label="Continue with Google">
+                <i class="bi bi-google" aria-hidden="true"></i>
+                Continue with Google
+            </a>
+            {% endif %}
+
             <div class="tm-divider">OR</div>
 
             <form method="POST" action="{{ url_for('auth.login') }}" aria-label="Guest access">
@@ -242,6 +272,7 @@
                     Forgot your password? Ask a Superadmin to reset it.
                 </p>
             </details>
+                {% endif %}
         </section>
     </main>
 
