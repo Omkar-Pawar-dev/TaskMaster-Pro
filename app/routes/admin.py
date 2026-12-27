@@ -6,46 +6,6 @@ from app.decorators import requires_level
 admin_bp = Blueprint('admin', __name__)
 
 
-@admin_bp.route('/create_user', methods=['POST'])
-@requires_level(2)
-def create_user():
-    creator_level = int(session.get('role_level', 0))
-    target_level_raw = request.form.get('target_level')
-    try:
-        target_level = int(target_level_raw)
-    except (TypeError, ValueError):
-        flash("Please select a valid role level.", "error")
-        return redirect(url_for('tasks.index'))
-
-    if target_level not in (1, 2):
-        flash("Invalid role level selected.", "error")
-        return redirect(url_for('tasks.index'))
-
-    if creator_level == 2 and target_level >= 2:
-        flash("Managers can only create Level 1 users.", "error")
-        return redirect(url_for('tasks.index'))
-
-    new_username = (request.form.get('username') or '').replace('\x00', '').strip()
-    new_password = (request.form.get('password') or '').replace('\x00', '')
-    if not new_username or not new_password.strip():
-        flash("Username and password are required.", "error")
-        return redirect(url_for('tasks.index'))
-    if len(new_username) > 80 or len(new_password) > 256:
-        flash("Username or password exceeds the allowed length.", "error")
-        return redirect(url_for('tasks.index'))
-
-    if User.query.filter_by(username=new_username).first():
-        flash(f"Username '{new_username}' already exists.", "error")
-        return redirect(url_for('tasks.index'))
-
-    new_user = User(username=new_username, role_level=target_level)
-    new_user.set_password(new_password)
-    db.session.add(new_user)
-    db.session.commit()
-    flash(f"User '{new_username}' created successfully.", "success")
-    return redirect(url_for('tasks.index'))
-
-
 @admin_bp.route('/users/<int:user_id>/role', methods=['POST'])
 @requires_level(1)
 def change_user_role(user_id):
