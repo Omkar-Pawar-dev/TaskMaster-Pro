@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from flask import Blueprint, render_template, request, session, redirect, url_for, flash
+from flask import Blueprint, render_template, request, session, redirect, url_for, flash, jsonify
 from app.models import FLARE_COLORS, MAX_FLARES_PER_TASK, Group, MessageFlare, User, Todo, utc_now_naive
 from app.routes.groups import can_view_group, get_visible_groups
 from app import db
@@ -196,6 +196,69 @@ def build_task_items(tasks, now, sort_mode="published", user_id=None, role_level
     return task_items, overdue_count
 
 
+def _is_ajax():
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in (request.accept_mimetypes or [])
+    )
+
+
+def _respond(message, ok=True, redirect_url=None, html=None, category=None):
+    """Flash + redirect normally, or return JSON for AJAX callers."""
+    if redirect_url is None:
+        redirect_url = url_for("tasks.index")
+    if _is_ajax():
+        payload = {"ok": ok, "message": message, "redirect": redirect_url}
+        if html is not None:
+            payload["html"] = html
+        status = 200 if ok else 400
+        return jsonify(payload), status
+    cat = category or ("success" if ok else "error")
+    flash(message, cat)
+    return redirect(redirect_url)
+
+
+def _render_task_panel():
+    """Re-render the tasks panel fragment for AJAX swaps."""
+    now = utc_now_naive()
+    user_id = session.get("user_id")
+    role_level = int(session.get("role_level", 0))
+    sort_mode = (request.args.get("sort") or "published").strip().lower()
+    if sort_mode not in ("published", "deadline"):
+        sort_mode = "published"
+
+    tasks = (
+        Todo.query.filter(
+            Todo.status != "completed",
+            (Todo.group_id.is_(None))
+            | ((Todo.group_id.isnot(None)) & (Todo.is_public.is_(True))),
+        )
+        .order_by(Todo.date_created.desc())
+        .all()
+    )
+    task_items, overdue_count = build_task_items(
+        tasks, now, sort_mode, user_id=user_id, role_level=role_level
+    )
+
+    pending_completion_count = sum(
+        1 for item in task_items if item["task"].status == "pending_approval"
+    )
+
+    message_flares = MessageFlare.query.order_by(MessageFlare.name.asc()).all()
+
+    return render_template(
+        "_task_panel.html",
+        task_items=task_items,
+        sort_mode=sort_mode,
+        overdue_count=overdue_count,
+        pending_completion_count=pending_completion_count,
+        role_level=role_level,
+        user_id=user_id,
+        message_flares=message_flares,
+        max_flares_per_task=MAX_FLARES_PER_TASK,
+    )
+
+
 @tasks_bp.route('/')
 def index():
     if 'role_level' not in session:
@@ -285,32 +348,26 @@ def add_task():
         try:
             gid = int(raw_group_id)
         except (TypeError, ValueError):
-            flash("Invalid group selection.", "error")
-            return redirect(url_for("tasks.index"))
+            return _respond("Invalid group selection.", ok=False)
         target_group = db.session.get(Group, gid)
         if not target_group or not can_view_group(
             target_group, session.get("user_id"), session.get("role_level", 0)
         ):
-            flash("Unauthorized: you do not have access to this group.", "error")
-            return redirect(url_for("tasks.index"))
+            return _respond("Unauthorized: you do not have access to this group.", ok=False)
 
     task_content = (request.form.get('new_task') or '').replace('\x00', '').strip()
     if not task_content:
-        flash("Please enter a task description.", "error")
-        return _redirect_after_task_action(target_group.id if target_group else None)
+        return _respond("Please enter a task description.", ok=False)
     if len(task_content) > 2000:
-        flash("Task description must be 2000 characters or fewer.", "error")
-        return _redirect_after_task_action(target_group.id if target_group else None)
+        return _respond("Task description must be 2000 characters or fewer.", ok=False)
 
     due_at, err = _parse_deadline_from_form(request.form, utc_now_naive())
     if err:
-        flash(err, "error")
-        return _redirect_after_task_action(target_group.id if target_group else None)
+        return _respond(err, ok=False)
 
     selected_flares, flare_err = _resolve_selected_flares(request.form)
     if flare_err:
-        flash(flare_err, "error")
-        return _redirect_after_task_action(target_group.id if target_group else None)
+        return _respond(flare_err, ok=False)
 
     is_public = True if target_group is None else (request.form.get("is_public") == "1")
     new_task = Todo(
@@ -323,8 +380,7 @@ def add_task():
     new_task.flares = selected_flares
     db.session.add(new_task)
     db.session.commit()
-    flash("Task added.", "success")
-    return _redirect_after_task_action(target_group.id if target_group else None)
+    return _respond("Task added.", ok=True, html=_render_task_panel())
 
 
 def _can_manage_task(task):
@@ -345,31 +401,26 @@ def _can_manage_task(task):
 def edit_task(task_id):
     task_to_edit = db.get_or_404(Todo, task_id)
     if not _can_manage_task(task_to_edit):
-        flash("Unauthorized: you can only edit your own tasks.", "error")
-        return _redirect_after_task_action(task_to_edit.group_id)
+        return _respond("Unauthorized: you can only edit your own tasks.", ok=False)
 
     new_content = (request.form.get('updated_task') or '').replace('\x00', '').strip()
     if not new_content:
-        flash("Task description cannot be empty.", "error")
-        return _redirect_after_task_action(task_to_edit.group_id)
+        return _respond("Task description cannot be empty.", ok=False)
     if len(new_content) > 2000:
-        flash("Task description must be 2000 characters or fewer.", "error")
-        return _redirect_after_task_action(task_to_edit.group_id)
+        return _respond("Task description must be 2000 characters or fewer.", ok=False)
 
     if "deadline_mode" in request.form:
         due_at, err = _parse_deadline_from_form(
             request.form, utc_now_naive(), existing_due_at=task_to_edit.due_at
         )
         if err:
-            flash(err, "error")
-            return _redirect_after_task_action(task_to_edit.group_id)
+            return _respond(err, ok=False)
         task_to_edit.due_at = due_at
 
     if request.form.get("flares_present") == "1":
         selected_flares, flare_err = _resolve_selected_flares(request.form)
         if flare_err:
-            flash(flare_err, "error")
-            return _redirect_after_task_action(task_to_edit.group_id)
+            return _respond(flare_err, ok=False)
         task_to_edit.flares = selected_flares
 
     if task_to_edit.group_id is not None and request.form.get("is_public_present") == "1":
@@ -377,8 +428,7 @@ def edit_task(task_id):
 
     task_to_edit.task = new_content
     db.session.commit()
-    flash("Task updated.", "success")
-    return _redirect_after_task_action(task_to_edit.group_id)
+    return _respond("Task updated.", ok=True, html=_render_task_panel())
 
 
 @tasks_bp.route('/delete/<int:task_id>', methods=['POST'])
@@ -386,14 +436,12 @@ def edit_task(task_id):
 def delete_task(task_id):
     task_to_delete = db.get_or_404(Todo, task_id)
     if not _can_manage_task(task_to_delete):
-        flash("Unauthorized: you can only delete your own tasks.", "error")
-        return _redirect_after_task_action(task_to_delete.group_id)
+        return _respond("Unauthorized: you can only delete your own tasks.", ok=False)
 
     gid = task_to_delete.group_id
     db.session.delete(task_to_delete)
     db.session.commit()
-    flash("Task deleted.", "info")
-    return _redirect_after_task_action(gid)
+    return _respond("Task deleted.", ok=True, html=_render_task_panel())
 
 
 @tasks_bp.route('/tasks/<int:task_id>/complete-request', methods=['POST'])
@@ -405,23 +453,19 @@ def request_complete(task_id):
 
     if task.group_id is not None and task.group is not None:
         if not can_view_group(task.group, user_id, role_level):
-            flash("Unauthorized: you do not have access to this group task.", "error")
-            return redirect(url_for("tasks.index"))
+            return _respond("Unauthorized: you do not have access to this group task.", ok=False)
 
     if task.status == "completed":
-        flash("This task is already completed.", "info")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("This task is already completed.", ok=False)
     if task.status == "pending_approval":
-        flash("This task is already awaiting completion confirmation.", "info")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("This task is already awaiting completion confirmation.", ok=False)
 
     task.status = "pending_approval"
     task.completion_requested_by_id = user_id
     task.completion_requested_at = utc_now_naive()
     task.review_note = None
     db.session.commit()
-    flash("Completion requested — awaiting confirmation.", "success")
-    return _redirect_after_task_action(task.group_id)
+    return _respond("Completion requested — awaiting confirmation.", ok=True, html=_render_task_panel())
 
 
 @tasks_bp.route('/tasks/<int:task_id>/complete-approve', methods=['POST'])
@@ -432,12 +476,10 @@ def approve_complete(task_id):
     task = db.get_or_404(Todo, task_id)
 
     if not _can_approve_completion(task, user_id, role_level):
-        flash("Unauthorized: only L2+ (or the group creator L2) can confirm completion.", "error")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("Unauthorized: only L2+ (or the group creator L2) can confirm completion.", ok=False)
 
     if task.status != "pending_approval":
-        flash("Only tasks awaiting approval can be confirmed complete.", "info")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("Only tasks awaiting approval can be confirmed complete.", ok=False)
 
     note = (request.form.get("review_note") or "").replace("\x00", "").strip()[:MAX_REVIEW_NOTE_LEN]
     task.status = "completed"
@@ -445,8 +487,7 @@ def approve_complete(task_id):
     task.completed_at = utc_now_naive()
     task.review_note = note or None
     db.session.commit()
-    flash("Task confirmed complete and archived to History.", "success")
-    return _redirect_after_task_action(task.group_id)
+    return _respond("Task confirmed complete and archived to History.", ok=True, html=_render_task_panel())
 
 
 @tasks_bp.route('/tasks/<int:task_id>/complete-reject', methods=['POST'])
@@ -457,12 +498,10 @@ def reject_complete(task_id):
     task = db.get_or_404(Todo, task_id)
 
     if not _can_approve_completion(task, user_id, role_level):
-        flash("Unauthorized: only L2+ (or the group creator L2) can reject completion.", "error")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("Unauthorized: only L2+ (or the group creator L2) can reject completion.", ok=False)
 
     if task.status != "pending_approval":
-        flash("Only tasks awaiting approval can be returned to active.", "info")
-        return _redirect_after_task_action(task.group_id)
+        return _respond("Only tasks awaiting approval can be returned to active.", ok=False)
 
     note = (request.form.get("review_note") or "").replace("\x00", "").strip()[:MAX_REVIEW_NOTE_LEN]
     task.status = "active"
@@ -470,6 +509,5 @@ def reject_complete(task_id):
     task.completed_at = None
     task.review_note = note or None
     db.session.commit()
-    flash("Completion rejected — task returned to active.", "info")
-    return _redirect_after_task_action(task.group_id)
+    return _respond("Completion rejected — task returned to active.", ok=True, html=_render_task_panel())
 
