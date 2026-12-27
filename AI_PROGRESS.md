@@ -8,6 +8,7 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Google OAuth sign-in & explicit account linking | `omgp9308-merge-unmerged-branches` (`d3342c3`) | Complete | Local only; not merged to `dev`, not pushed or promoted | Added Authlib OIDC sign-in/signup, CSRF-protected L1/L2 Account linking, verified-email and state/S256 PKCE checks, L1-only username-chosen signup, identity collision protections, schema changes, UI, and mocked-provider tests. Compileall OK; Python unittest 4 files / 50 tests; Node 1 file / 1 test. |
 | 2026-12-27 | Context-switch logging rule & agenda backfill | `docs/context-switch-and-backfill` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Added standing rule to global `coding-with-omkar` skill, `DEVELOPMENT.md`, `.github/copilot-instructions.md`, and `AI_PROGRESS.md` to preserve discussions before switching direction and tag stale/impacted ideas. Removed raw `// user addons` comment, backfilled Google OAuth and No-reload/AJAX into **Future Evolution Agenda** with status tags & impact notes, and marked completed items. |
 | 2026-12-27 | Revert to `feat/ux-declutter` (`7c91a2a`) | `revert/to-ux-declutter` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Cleanly reverted `066ba57` (`feat/ajax-no-reload`), `3fd3436` (`fix/group-delete-404`), and `79b8d7f` back to exact `7c91a2a` application state without rewriting `origin/dev` history. Removed `app/static/js/ajax.js`, `app/templates/_task_panel.html`, and `scripts/local_test.py`. Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
 | 2026-12-27 | Trim Account tab to security details only | `chore/account-tab-security-only` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Replaced the **Security & Workspace Features** card on the **Account** tab (`app/templates/index.html`) with a concise **Security** card (CSRF, strict CSP, HTTPS-only cookies, 12h session lifetime, salted password hashing, parameterized ORM SQLi protection). Updated `tests/test_app.py` and `USER_FLOWS.md`. |
@@ -49,21 +50,24 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 ## Future Evolution Agenda
 
-- **`[PAUSED]` `[SEMI-IMPLEMENTABLE — check impact]` Free Google OAuth ("Sign in with Google"):**
-  - *Discussed design:* Server-side redirect flow via **`Authlib`** (free, no billing card required, preserves strict CSP `script-src`, works with Render free tier + `/healthz` warm-up). Add nullable/unique `google_sub` (`VARCHAR(64)`) + nullable `email` (`VARCHAR(254)`) on `User` via `ensure_schema()`, gated behind `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` env vars (button hidden when unset). Always assign **Level 1** to new Google accounts; verify `email_verified` + `state`/PKCE.
-  - *Open questions (re-ask before building):* (1) Auto-generate username from Google name/email prefix or let the user pick one first? (2) Allow existing password accounts to link Google from the **Account** tab? (3) Okay to add `Authlib` to `requirements.txt`?
-  - *Impact note (since discussion):* `feat/role-levels-and-url-hardening` (`4b31903`) added strict L1-only / single-L3 rules, hidden L3 accounts, and `guard_url_injection()`. Ensure OAuth callback and Account linking never expose/link/create L3 accounts and verify Google callback query params pass `guard_url_injection()`.
 - **`[PAUSED]` `[SEMI-IMPLEMENTABLE — check impact]` No-reload / AJAX UX:**
   - *Discussed goal:* Avoid full-page reloads on button clicks and prevent accidental double-submits on slow connections.
   - *Impact note (since discussion):* Slow-internet double-submits are already mitigated for standard POST forms by `service-warmup.js` (`f701e1c` keeps submit buttons disabled after `/healthz` resolves). If we revisit AJAX later, avoid the reverted `ajax.js` bugs (use `textContent` for toasts, respect `event.submitter`/`formaction`, and refresh metric chips/tab counts/History together) — ask what scope the user wants before building.
 - **`[ACTIVE]` Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
 - **Completed / Resolved (moved out of pending):**
+  - *Free Google OAuth:* Complete on `omgp9308-merge-unmerged-branches` (working tree on `c567f1c`): Authlib OIDC with state/S256 PKCE and verified email; new accounts choose a username and are L1; existing accounts link only through authenticated Account POST; Google identity is unique and never auto-linked by email; L3 sign-in/linking is blocked. See the Details entry and AI decision for durable design.
   - *UX cleanup — Trim Account tab to security details only:* Complete (`chore/account-tab-security-only`, merged `23af069`).
   - *Bug fix — 404 after deleting a group:* Complete (`fix/group-delete-redirect`, merged `f701e1c`).
   - *5-phase feature expansion (deadlines, flares, groups, completion/history, safe deletion):* All 5 phases complete (merged on `dev`).
   - *Render-Neon production recovery:* Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
 
 ## Details
+
+### 2026-12-27 — Google OAuth sign-in & explicit account linking
+- **Branch / commit:** `omgp9308-merge-unmerged-branches`; feature commit `d3342c378a5ea1abcf27f2001b9241b7ce7ab2e6` (based on `c567f1c`).
+- **Application:** Added Authlib OIDC authorization-code sign-in and account linking with per-flow state binding, S256 PKCE and Authlib-verified state/nonce handling; accepted only verified Google email claims. New Google identities require a user-selected unique username and always receive L1. Existing accounts link only through an authenticated, CSRF-protected Account action; email matches never link identities. L3 linking and Google sign-in are blocked. Added nullable `google_sub`/`email` fields and idempotent unique-subject schema support, config-gated controls, partial-config notices, and safe handling for identity collisions.
+- **Tests / verification:** Mocked-provider regression coverage for sign-in, signup, linking, account collision, unverified email, CSRF, L3 restrictions, partial configuration, and state/PKCE; one test exercises the real Authlib client with mocked metadata/token transport and no network. `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` — 4 Python test files / 50 tests passed; `node --test tests/service-warmup.test.mjs` — 1 file / 1 test passed. Total: 5 test files / 51 tests passed.
+- **Push / promotion:** Local only; not merged to `dev`, not pushed, and not promoted to `master`. Kept the session on its isolated worktree branch.
 
 ### 2026-12-27 — Context-switch logging rule & agenda backfill
 - **Branch:** `docs/context-switch-and-backfill` (branched from `dev` at `e0703ed`).
