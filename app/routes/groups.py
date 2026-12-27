@@ -111,7 +111,10 @@ def create_group():
 def view_group(group_id):
     user_id = session.get("user_id")
     role_level = int(session.get("role_level", 0))
-    group = db.get_or_404(Group, group_id)
+    group = db.session.get(Group, group_id)
+    if group is None:
+        flash("That group no longer exists or was already deleted.", "error")
+        return redirect(url_for("tasks.index"))
 
     if not can_view_group(group, user_id, role_level):
         flash("Unauthorized: you do not have access to this group.", "error")
@@ -280,7 +283,10 @@ def remove_member(group_id, member_user_id):
 def delete_group(group_id):
     user_id = session.get("user_id")
     role_level = int(session.get("role_level", 0))
-    group = db.get_or_404(Group, group_id)
+    group = db.session.get(Group, group_id)
+    if group is None:
+        flash("That group no longer exists or was already deleted.", "error")
+        return redirect(url_for("tasks.index"))
 
     if not can_manage_group(group, user_id, role_level):
         flash("Unauthorized: only the group creator (L2) or a Superadmin can delete this group.", "error")

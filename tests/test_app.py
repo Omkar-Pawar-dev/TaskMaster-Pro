@@ -786,6 +786,65 @@ class TaskMasterAppTests(unittest.TestCase):
             self.assertTrue(archived.is_public)
             self.assertEqual(archived.status, "completed")
 
+    def test_group_delete_404_redirects_friendly_after_deletion(self):
+        with self.app.app_context():
+            owner = User(username="owner", role_level=2)
+            owner.set_password("pw")
+            db.session.add(owner)
+            db.session.commit()
+            g = Group(name="ToDelete", about="Gone", created_by_id=owner.id)
+            db.session.add(g)
+            db.session.commit()
+            owner_id, gid = owner.id, g.id
+
+        # Delete the group as owner
+        with self.client.session_transaction() as session:
+            session["user_id"] = owner_id
+            session["role_level"] = 2
+            session["username"] = "owner"
+        self.client.post(
+            f"/groups/{gid}/delete",
+            data={"confirm_group_name": "ToDelete", "pending_action": "delete", "completed_action": "delete"},
+        )
+
+        # Stale GET /groups/<id> after deletion -> friendly flash + redirect to /
+        response = self.client.get(f"/groups/{gid}", follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"That group no longer exists or was already deleted.", response.data)
+
+    def test_group_delete_double_submit_returns_friendly(self):
+        with self.app.app_context():
+            owner = User(username="owner2", role_level=2)
+            owner.set_password("pw")
+            db.session.add(owner)
+            db.session.commit()
+            g = Group(name="ToDelete2", about="Gone", created_by_id=owner.id)
+            db.session.add(g)
+            db.session.commit()
+            owner_id, gid = owner.id, g.id
+
+        with self.client.session_transaction() as session:
+            session["user_id"] = owner_id
+            session["role_level"] = 2
+            session["username"] = "owner2"
+
+        # First deletion succeeds
+        response1 = self.client.post(
+            f"/groups/{gid}/delete",
+            data={"confirm_group_name": "ToDelete2", "pending_action": "delete", "completed_action": "delete"},
+        )
+        self.assertEqual(response1.status_code, 302)
+
+        # Double-submit on the now-deleted group -> friendly flash + redirect (not a 404/500)
+        response2 = self.client.post(
+            f"/groups/{gid}/delete",
+            data={"confirm_group_name": "ToDelete2", "pending_action": "delete", "completed_action": "delete"},
+        )
+        self.assertEqual(response2.status_code, 302)
+        with self.client.session_transaction() as session:
+            flashed = [m for c, m in session.get("_flashes", [])]
+        self.assertTrue(any("no longer exists" in m for m in flashed))
+
 
 class SecurityTests(unittest.TestCase):
     @classmethod

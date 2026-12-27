@@ -102,7 +102,9 @@ test("waits for a healthy database before submitting a form once", async () => {
 
         assert.equal(prevented, true);
         assert.equal(form.submitCount, 1);
-        assert.equal(button.disabled, false);
+        // Buttons stay disabled after /healthz resolves (no double-submit on slow connections).
+        // They are re-enabled by the page reload (non-AJAX) or by ajax.js after fetch completes (AJAX).
+        assert.equal(button.disabled, true);
         assert.ok(status.parts.join("").includes("free service may be waking"));
     } finally {
         Date.now = originalNow;
