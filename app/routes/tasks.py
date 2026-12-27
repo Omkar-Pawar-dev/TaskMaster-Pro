@@ -380,6 +380,16 @@ def add_task():
     new_task.flares = selected_flares
     db.session.add(new_task)
     db.session.commit()
+    if request.form.get("return_to") == "group":
+        return _respond(
+            "Task added.",
+            ok=True,
+            redirect_url=url_for(
+                "groups.view_group", group_id=target_group.id if target_group else None
+            )
+            if target_group
+            else url_for("tasks.index"),
+        )
     return _respond("Task added.", ok=True, html=_render_task_panel())
 
 
@@ -428,6 +438,12 @@ def edit_task(task_id):
 
     task_to_edit.task = new_content
     db.session.commit()
+    if request.form.get("return_to") == "group" and task_to_edit.group_id:
+        return _respond(
+            "Task updated.",
+            ok=True,
+            redirect_url=url_for("groups.view_group", group_id=task_to_edit.group_id),
+        )
     return _respond("Task updated.", ok=True, html=_render_task_panel())
 
 
@@ -441,6 +457,12 @@ def delete_task(task_id):
     gid = task_to_delete.group_id
     db.session.delete(task_to_delete)
     db.session.commit()
+    if request.form.get("return_to") == "group" and gid:
+        return _respond(
+            "Task deleted.",
+            ok=True,
+            redirect_url=url_for("groups.view_group", group_id=gid),
+        )
     return _respond("Task deleted.", ok=True, html=_render_task_panel())
 
 
@@ -465,6 +487,12 @@ def request_complete(task_id):
     task.completion_requested_at = utc_now_naive()
     task.review_note = None
     db.session.commit()
+    if request.form.get("return_to") == "group" and task.group_id:
+        return _respond(
+            "Completion requested — awaiting confirmation.",
+            ok=True,
+            redirect_url=url_for("groups.view_group", group_id=task.group_id),
+        )
     return _respond("Completion requested — awaiting confirmation.", ok=True, html=_render_task_panel())
 
 
@@ -487,6 +515,12 @@ def approve_complete(task_id):
     task.completed_at = utc_now_naive()
     task.review_note = note or None
     db.session.commit()
+    if request.form.get("return_to") == "group" and task.group_id:
+        return _respond(
+            "Task confirmed complete and archived to History.",
+            ok=True,
+            redirect_url=url_for("groups.view_group", group_id=task.group_id),
+        )
     return _respond("Task confirmed complete and archived to History.", ok=True, html=_render_task_panel())
 
 
@@ -509,5 +543,11 @@ def reject_complete(task_id):
     task.completed_at = None
     task.review_note = note or None
     db.session.commit()
+    if request.form.get("return_to") == "group" and task.group_id:
+        return _respond(
+            "Completion rejected — task returned to active.",
+            ok=True,
+            redirect_url=url_for("groups.view_group", group_id=task.group_id),
+        )
     return _respond("Completion rejected — task returned to active.", ok=True, html=_render_task_panel())
 

@@ -842,7 +842,7 @@
     {% if role_level >= 2 %}
     <div class="modal fade" id="createGroupModal" tabindex="-1" aria-labelledby="createGroupModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <form action="{{ url_for('groups.create_group') }}" method="POST" class="modal-content border-0 shadow-lg rounded-4">
+            <form action="{{ url_for('groups.create_group') }}" method="POST" class="modal-content border-0 shadow-lg rounded-4" data-ajax="1">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-header border-bottom-0 pb-0">
                     <h2 class="modal-title h5 fw-bold" id="createGroupModalTitle">New Group</h2>
