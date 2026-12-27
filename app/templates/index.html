@@ -729,13 +729,13 @@
                         {% endif %}
 
                         <div class="tm-card p-4">
-                            <h3 class="h6 fw-bold mb-2">Security &amp; Workspace Features</h3>
+                            <h3 class="h6 fw-bold mb-2">Security</h3>
                             <ul class="small text-secondary mb-0 d-flex flex-column gap-1 ps-3">
-                                <li>Optional deadlines with Nearing Due sorting and color-coded urgency pills.</li>
-                                <li>Private groups (hidden from Guests) with selective sharing to the Public Board.</li>
-                                <li>Manager-verified task completion archived to separate Public &amp; Group History.</li>
-                                <li>Reusable message flares (max 3/task) and L2+-approved user role flares.</li>
-                                <li>CSRF tokens, strict CSP, HTTPS-only cookies, Light/Dark theme toggle, and sleep-aware preflight.</li>
+                                <li>CSRF synchronizer tokens verified on every mutating request.</li>
+                                <li>Strict Content-Security-Policy with no inline scripts and clickjacking protection.</li>
+                                <li>HTTPS-only, <code>HttpOnly</code>, <code>SameSite=Lax</code> session cookies with a 12-hour lifetime.</li>
+                                <li>Salted password hashing with timing-safe verification on sign-in.</li>
+                                <li>Parameterized ORM queries and input length caps to prevent SQL injection.</li>
                             </ul>
                         </div>
                     </div>
