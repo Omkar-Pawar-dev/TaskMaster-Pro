@@ -1051,6 +1051,47 @@ class SecurityTests(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(db.session.get(User, l2_id).role_level, 1)
 
+    def test_only_signup_flows_can_create_accounts(self):
+        with self.app.app_context():
+            manager = User(username="manager_create_test", role_level=2)
+            manager.set_password("pw")
+            superadmin = User(username="admin_create_test", role_level=3)
+            superadmin.set_password("pw")
+            db.session.add_all([manager, superadmin])
+            db.session.commit()
+            manager_id, superadmin_id = manager.id, superadmin.id
+
+        for user_id, role_level, username in (
+            (manager_id, 2, "manager_created"),
+            (superadmin_id, 3, "admin_created"),
+        ):
+            with self.client.session_transaction() as current_session:
+                current_session.clear()
+                current_session["user_id"] = user_id
+                current_session["role_level"] = role_level
+                current_session["username"] = (
+                    "manager_create_test" if role_level == 2 else "admin_create_test"
+                )
+
+            csrf_token = self._get_csrf_token("/")
+            response = self.client.post(
+                "/create_user",
+                data={
+                    "csrf_token": csrf_token,
+                    "username": username,
+                    "password": "test-password",
+                    "target_level": "1",
+                },
+            )
+            self.assertEqual(response.status_code, 404)
+            dashboard = self.client.get("/").get_data(as_text=True)
+            self.assertNotIn("Add User", dashboard)
+            self.assertNotIn("createUserModal", dashboard)
+
+        with self.app.app_context():
+            self.assertIsNone(User.query.filter_by(username="manager_created").first())
+            self.assertIsNone(User.query.filter_by(username="admin_created").first())
+
     def test_url_injection_guard_blocks_control_chars_and_bad_paths(self):
         self.assertEqual(self.client.get("/?sort=deadline%0d%0aSet-Cookie:evil=1").status_code, 400)
         self.assertEqual(self.client.get("/?foo=%00bar").status_code, 400)

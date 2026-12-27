@@ -38,8 +38,8 @@ TaskMaster Pro is a shared task board with authentication, self-service account 
 | --- | :---: | --- |
 | Guest | `0` | View the shared dashboard (read-only) |
 | Standard User | `1` | Self-signup on `/login`; create tasks, edit/delete **own** tasks, view others' tasks, change own password |
-| Manager | `2` | Standard access plus edit/delete any task and create/remove Level 1 users |
-| Superadmin | `3` | Full access, including creating Level 2 managers, removing lower-level users, and resetting passwords |
+| Manager | `2` | Standard access plus edit/delete any task and manage or remove existing Level 1 users |
+| Superadmin | `3` | Full access, including managing roles, removing lower-level users, and resetting passwords |
 
 Managers cannot delete users at or above their role level.
 
