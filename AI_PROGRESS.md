@@ -4,6 +4,7 @@ Use this log to resume multi-step engineering work across agent sessions. Keep e
 
 Always update **both** the Build Progress table below **and** the Details section on every completed step.
 
+// the system crashes if deleting an acc linked to google ensure when deleting an acc linked to google free that email for reuse to create another acc
 ## Build Progress
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
