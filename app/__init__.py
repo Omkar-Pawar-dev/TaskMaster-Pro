@@ -1,4 +1,5 @@
 import hmac
+import logging
 import os
 import secrets
 from datetime import timedelta
@@ -100,12 +101,32 @@ def ensure_schema(engine=None):
             ("flare_reviewed_by_id", "INTEGER"),
             ("flare_reviewed_at", datetime_sql),
             ("flare_review_note", "VARCHAR(200)"),
+            ("google_sub", "VARCHAR(64)"),
+            ("email", "VARCHAR(254)"),
         ]
         user_table_sql = '"user"' if dialect == "postgresql" else "user"
         for col_name, col_type in user_additions:
             if col_name not in user_columns:
                 with target_engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {user_table_sql} ADD COLUMN {col_name} {col_type}"))
+        user_inspector = inspect(target_engine)
+        google_sub_unique_index = any(
+            idx.get("unique")
+            and idx.get("column_names") == ["google_sub"]
+            for idx in user_inspector.get_indexes("user")
+        )
+        google_sub_unique_constraint = any(
+            constraint.get("column_names") == ["google_sub"]
+            for constraint in user_inspector.get_unique_constraints("user")
+        )
+        if not (google_sub_unique_index or google_sub_unique_constraint):
+            with target_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        f"CREATE UNIQUE INDEX IF NOT EXISTS uq_user_google_sub "
+                        f"ON {user_table_sql} (google_sub)"
+                    )
+                )
 
 
 def create_app(test_config=None):
@@ -113,6 +134,8 @@ def create_app(test_config=None):
     flask_app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY"),
         SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL"),
+        GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID"),
+        GOOGLE_CLIENT_SECRET=os.environ.get("GOOGLE_CLIENT_SECRET"),
         BUILD_ID=None,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
@@ -125,6 +148,39 @@ def create_app(test_config=None):
     )
     if test_config is not None:
         flask_app.config.update(test_config)
+
+    google_client_id = flask_app.config.get("GOOGLE_CLIENT_ID")
+    google_client_secret = flask_app.config.get("GOOGLE_CLIENT_SECRET")
+    flask_app.config["GOOGLE_OAUTH_ENABLED"] = bool(
+        google_client_id and google_client_secret
+    )
+    flask_app.config["GOOGLE_OAUTH_PARTIAL_CONFIG"] = bool(
+        google_client_id
+    ) != bool(google_client_secret)
+    if flask_app.config["GOOGLE_OAUTH_PARTIAL_CONFIG"]:
+        flask_app.logger.warning(
+            "Google OAuth configuration is incomplete; sign-in and linking are disabled."
+        )
+    elif flask_app.config["GOOGLE_OAUTH_ENABLED"]:
+        from authlib.integrations.flask_client import OAuth
+
+        # Authlib's PKCE debug message includes the generated verifier.
+        logging.getLogger(
+            "authlib.integrations.base_client.sync_app"
+        ).setLevel(logging.INFO)
+        oauth = OAuth(flask_app)
+        flask_app.extensions["google_oauth"] = oauth.register(
+            name="google",
+            server_metadata_url=(
+                "https://accounts.google.com/.well-known/openid-configuration"
+            ),
+            client_id=google_client_id,
+            client_secret=google_client_secret,
+            client_kwargs={
+                "scope": "openid email profile",
+                "code_challenge_method": "S256",
+            },
+        )
 
     build_id_path = Path(__file__).resolve().parent.parent / "BUILD_ID"
     if build_id_path.is_file():
@@ -150,7 +206,13 @@ def create_app(test_config=None):
 
     @flask_app.context_processor
     def inject_csrf_token():
-        return {"csrf_token": _get_or_create_csrf_token}
+        return {
+            "csrf_token": _get_or_create_csrf_token,
+            "google_oauth_enabled": flask_app.config["GOOGLE_OAUTH_ENABLED"],
+            "google_oauth_partial_config": flask_app.config[
+                "GOOGLE_OAUTH_PARTIAL_CONFIG"
+            ],
+        }
 
     @flask_app.before_request
     def guard_url_injection():

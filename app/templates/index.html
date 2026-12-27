@@ -704,6 +704,29 @@
                                 <a href="{{ url_for('auth.logout') }}" class="btn btn-tm-primary px-4">Sign in with an account</a>
                             </div>
                             {% endif %}
+
+                            {% if role_level in [1, 2] and current_user_obj %}
+                            <div class="border-top mt-4 pt-3">
+                                <h3 class="h6 fw-bold mb-1">Google account</h3>
+                                {% if current_user_obj.google_sub %}
+                                <p class="small text-secondary mb-0">
+                                    Google is linked{% if current_user_obj.email %} as <strong>{{ current_user_obj.email }}</strong>{% endif %}. This identity cannot be replaced.
+                                </p>
+                                {% elif google_oauth_enabled %}
+                                <p class="small text-secondary mb-2">Link Google to sign in with it later. Accounts are never linked by matching email.</p>
+                                <form action="{{ url_for('auth.google_link') }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-tm-secondary">
+                                        <i class="bi bi-google me-1" aria-hidden="true"></i> Link Google account
+                                    </button>
+                                </form>
+                                {% elif google_oauth_partial_config %}
+                                <p class="small text-secondary mb-0">Google linking is unavailable because its server configuration is incomplete.</p>
+                                {% else %}
+                                <p class="small text-secondary mb-0">Google sign-in is not configured.</p>
+                                {% endif %}
+                            </div>
+                            {% endif %}
                         </div>
 
                         {% if role_level >= 1 and current_user_obj %}

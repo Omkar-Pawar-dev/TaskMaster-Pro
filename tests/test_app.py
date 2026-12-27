@@ -505,8 +505,23 @@ class TaskMasterAppTests(unittest.TestCase):
         ensure_schema(engine)
         ensure_schema(engine)
         cols = {c["name"] for c in inspect(engine).get_columns("user")}
-        for col in ("flare_label", "flare_color", "flare_status", "flare_reviewed_by_id", "flare_reviewed_at", "flare_review_note"):
+        for col in (
+            "flare_label",
+            "flare_color",
+            "flare_status",
+            "flare_reviewed_by_id",
+            "flare_reviewed_at",
+            "flare_review_note",
+            "google_sub",
+            "email",
+        ):
             self.assertIn(col, cols)
+        unique_google_sub = any(
+            index.get("unique")
+            and index.get("column_names") == ["google_sub"]
+            for index in inspect(engine).get_indexes("user")
+        )
+        self.assertTrue(unique_google_sub)
 
     def test_groups_hidden_from_guests_and_scoped_by_membership(self):
         with self.app.app_context():
