@@ -227,8 +227,15 @@ def google_callback():
 
     if request.args.get("error"):
         _google_client().framework.clear_state_data(session, state)
+        if request.args.get("error") == "access_denied":
+            message = (
+                "Google sign-in was denied. If this app is in testing, your email "
+                "may not be on the test-user list. Contact the developer to request access."
+            )
+        else:
+            message = "Google sign-in was not completed. Please try again."
         return _google_error(
-            "Google sign-in was not completed. Please try again.",
+            message,
             state=state,
             linking=linking,
         )

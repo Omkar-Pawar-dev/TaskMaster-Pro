@@ -81,6 +81,7 @@ class TaskMasterAppTests(unittest.TestCase):
                 "TESTING": True,
                 "SECRET_KEY": "test-oauth-client",
                 "SQLALCHEMY_DATABASE_URI": "sqlite://",
+                "SESSION_COOKIE_SECURE": False,
                 "GOOGLE_CLIENT_ID": "configured-client-id",
                 "GOOGLE_CLIENT_SECRET": "configured-client-secret",
             }
@@ -88,6 +89,25 @@ class TaskMasterAppTests(unittest.TestCase):
         try:
             self.assertTrue(oauth_app.config["GOOGLE_OAUTH_ENABLED"])
             self.assertIn("google_oauth", oauth_app.extensions)
+            client = oauth_app.test_client()
+            login = client.get("/login")
+            self.assertIn(
+                "If Google reports access denied",
+                login.get_data(as_text=True),
+            )
+            with client.session_transaction() as current_session:
+                current_session["_google_oauth_flows"] = {
+                    "test-state": {"action": "login"}
+                }
+            denied = client.get(
+                "/auth/google/callback",
+                query_string={"state": "test-state", "error": "access_denied"},
+                follow_redirects=True,
+            )
+            self.assertIn(
+                "may not be on the test-user list",
+                denied.get_data(as_text=True),
+            )
         finally:
             with oauth_app.app_context():
                 db.session.remove()
