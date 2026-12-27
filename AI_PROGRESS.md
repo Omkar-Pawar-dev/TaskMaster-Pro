@@ -8,6 +8,7 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Explain Google OAuth tester-list denials | `omgp9308-merge-unmerged-branches` (`c596b3f7c709164dc86f68044b3266d176b38e46`) | Complete | Local only; not pushed or promoted | Added a small test-mode note beneath Google sign-in and a clearer `access_denied` callback message; updated user-flow docs and regression coverage. No Google Cloud tester-list change. Compileall OK; Python unittest 4 files / 42 tests (41 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 43 discovered cases (42 passed, 1 skipped). |
 | 2026-12-27 | Fix Authlib startup dependency on Render | `omgp9308-merge-unmerged-branches` (`5cff3629b0241159866f1cfdc0bd2838acb84f04`) | Complete | Local only; not pushed or promoted | Pinned `requests==2.32.5`, required when Authlib initializes its Flask requests client, and added an OAuth-enabled app initialization regression test. Compileall OK; Python unittest 4 files / 42 tests (41 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 43 discovered cases (42 passed, 1 skipped). |
 | 2026-12-27 | Replace Google OAuth mocks with opt-in live smoke test | `omgp9308-merge-unmerged-branches` (`d1071bab6cbc346436721cc2a0cf1241c723793f`) | Complete | Local only; not pushed or promoted | Removed the fake Google provider and mocked Authlib exchanges. Added an opt-in smoke test against the deployed app, checking its real Google authorization redirect, state, S256 PKCE, and callback URI; Render retains provider credentials. Compileall OK; Python unittest 4 files / 41 tests (40 passed, 1 skipped); Node 1 file / 1 test; total 5 files / 42 discovered cases (41 passed, 1 skipped). Live smoke was skipped because `GOOGLE_OAUTH_LIVE_URL` was not set. |
 | 2026-12-27 | Restrict L1 → L2 promotion to L3 | `omgp9308-merge-unmerged-branches` (`0459e5fb758e9bc72703de70768ba48ef9bd8e2f`) | Complete | Local only; not pushed or promoted | Require the acting account's current database role to be L3 before promoting L1 to L2. Password and Google signup remain L1-only; OAuth signup requires a chosen username. Added L2-denial, L3-success, and stale-session regression coverage; clarified role docs. Compileall OK; Python unittest 4 files / 54 tests; Node 1 file / 1 test; total 5 files / 55 tests. |
@@ -66,6 +67,12 @@ Always update **both** the Build Progress table below **and** the Details sectio
   - *Render-Neon production recovery:* Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
 
 ## Details
+
+### 2026-12-27 — Explain Google OAuth tester-list denials
+- **Branch / commit:** `omgp9308-merge-unmerged-branches`; `c596b3f7c709164dc86f68044b3266d176b38e46`.
+- **Application:** Added a concise testing-mode notice beneath the Google sign-in control and a tailored flash message for an `access_denied` callback, explaining that the email may not be on the tester list and advising users to contact the developer. Updated `USER_FLOWS.md` and tested both messages. No Google Cloud tester-list change was made.
+- **Tests / verification:** `python -m compileall -q app run.py seed.py scripts tests` OK; `python -m unittest discover -s tests -v` — 4 Python test files / 42 tests (41 passed, 1 skipped); `node --test tests/service-warmup.test.mjs` — 1 file / 1 test passed. Total: 5 files / 43 discovered test cases (42 passed, 1 skipped).
+- **Push / promotion:** Local only; not pushed to `origin/dev`, promoted to `master`, or deployed.
 
 ### 2026-12-27 — Fix Authlib startup dependency on Render
 - **Branch / commit:** `omgp9308-merge-unmerged-branches`; `5cff3629b0241159866f1cfdc0bd2838acb84f04`.
