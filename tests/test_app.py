@@ -75,6 +75,25 @@ class TaskMasterAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"status": "ok", "build_id": "test-build"})
 
+    def test_google_oauth_config_initializes_authlib_client(self):
+        oauth_app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-oauth-client",
+                "SQLALCHEMY_DATABASE_URI": "sqlite://",
+                "GOOGLE_CLIENT_ID": "configured-client-id",
+                "GOOGLE_CLIENT_SECRET": "configured-client-secret",
+            }
+        )
+        try:
+            self.assertTrue(oauth_app.config["GOOGLE_OAUTH_ENABLED"])
+            self.assertIn("google_oauth", oauth_app.extensions)
+        finally:
+            with oauth_app.app_context():
+                db.session.remove()
+                db.drop_all()
+                db.engine.dispose()
+
     def test_production_rejects_sqlite_database(self):
         with patch.dict(
             os.environ,
