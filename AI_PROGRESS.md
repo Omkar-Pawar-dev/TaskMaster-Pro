@@ -6,9 +6,6 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 ## Build Progress
 
-// user addons flease forgive breaking the structure but can we change the code so that the entire website wont reload because i pressed a button also pressing a button might happen twice due to this if my internet is slow
-
-
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 | AJAX partial updates: no full reload + no double-submit | `feat/ajax-no-reload` | Complete | Local only (awaiting push confirmation) | Mutating forms on `/` (add task, mark complete, edit, delete, approve/reject completion) submit via `fetch()` in `app/static/js/ajax.js` (event delegation so swapped fragments stay AJAX-enabled); submit buttons disabled in flight to prevent double-submit on slow connections; `#task-panel` fragment swaps in place (no full page reload); toast banner reports outcome. `app/routes/tasks.py` returns JSON `{ok, message, html}` for AJAX callers via `_respond()` / `_render_task_panel()`. Coordinates with `service-warmup.js` via `dataset.warming`/`dataset.service-ready`. Bundles the uncommitted `AI_PROGRESS.md` doc note (button press should not reload / double-submit). Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
