@@ -6,11 +6,9 @@ Always update **both** the Build Progress table below **and** the Details sectio
 
 ## Build Progress
 
-// user addons flease forgive breaking the structure but can we change the code so that the entire website wont reload because i pressed a button also pressing a button might happen twice due to this if my internet is slow also lets see if we can use OAuth login with google or something similar for free
-
-
 | Date | Task / reference | Branch / SHA | Status | Push / Promotion | Changes and verification |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Context-switch logging rule & agenda backfill | `docs/context-switch-and-backfill` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Added standing rule to global `coding-with-omkar` skill, `DEVELOPMENT.md`, `.github/copilot-instructions.md`, and `AI_PROGRESS.md` to preserve discussions before switching direction and tag stale/impacted ideas. Removed raw `// user addons` comment, backfilled Google OAuth and No-reload/AJAX into **Future Evolution Agenda** with status tags & impact notes, and marked completed items. |
 | 2026-12-27 | Revert to `feat/ux-declutter` (`7c91a2a`) | `revert/to-ux-declutter` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Cleanly reverted `066ba57` (`feat/ajax-no-reload`), `3fd3436` (`fix/group-delete-404`), and `79b8d7f` back to exact `7c91a2a` application state without rewriting `origin/dev` history. Removed `app/static/js/ajax.js`, `app/templates/_task_panel.html`, and `scripts/local_test.py`. Compileall OK, 4 files / 36 tests passed (3 Python / 35 tests, 1 Node / 1 test). |
 | 2026-12-27 | Trim Account tab to security details only | `chore/account-tab-security-only` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Replaced the **Security & Workspace Features** card on the **Account** tab (`app/templates/index.html`) with a concise **Security** card (CSRF, strict CSP, HTTPS-only cookies, 12h session lifetime, salted password hashing, parameterized ORM SQLi protection). Updated `tests/test_app.py` and `USER_FLOWS.md`. |
 | 2026-12-27 | Add post-feature & post-cutoff git/log audit policy | `docs/git-log-audit-policy` (merged `--no-ff` to `dev`) | Complete | Local only (awaiting push confirmation) | Added standing rule to global `coding-with-omkar` skill, `DEVELOPMENT.md`, `.github/copilot-instructions.md`, and `AI_PROGRESS.md` requiring a `git status`/`git diff`/`git log` audit after every feature or token-limit cutoff to sync missing logs and clean up rough patches. |
@@ -46,27 +44,33 @@ Always update **both** the Build Progress table below **and** the Details sectio
 - **Protected production branches:** Never push `master` or `main` directly; CI/CD promotes allowlisted files from `dev` → `master`. Local soft push guards (`pushRemote = no-push`) are set on `master` and `main`.
 - **Handover docs:** Keep both the Build Progress table and Details section synced in `AI_PROGRESS.md`, record durable trade-offs in `AI_DECISIONS.md`, and update `USER_FLOWS.md` on every user-facing UI/flow change. All three remain dev-only (excluded by `scripts/promote_master.py`).
 - **Post-feature & post-cutoff audit:** Every time a feature is finished or a chat resumes after a model/token-limit cutoff, run `git status`, `git diff`, and `git log --oneline -n 15` to confirm all recent commits are accurately logged in `AI_PROGRESS.md` (table + details), `AI_DECISIONS.md`, and `USER_FLOWS.md` (update if missing), and inspect/clean up any rough patches left by a restart before re-running the full verification suite.
+- **Context-switch preservation & stale-idea tags:** Never leave discussed ideas only in chat memory when pivoting to another task. Log agreed points, trade-offs, and open questions in **Future Evolution Agenda** with a status tag (`[ACTIVE]`, `[PAUSED]`, `[STALE — review before building]`, `[SEMI-IMPLEMENTABLE — check impact]`) and a 1-line reason. Ask the user what needs changing before implementing any `[STALE]` or `[SEMI-IMPLEMENTABLE]` item.
 - **Environment:** Provide Windows PowerShell 5.1-compatible commands (no `&&`/`||` chaining or assumed POSIX utilities).
 
 ## Future Evolution Agenda
 
-- **UX cleanup — Trim Account tab to security details only (`chore/account-tab-security-only`, Pending / Planned):**
-  - Remove workspace feature bullets (L1 signup/owner CRUD, auto role resolution, deadlines, theme toggle) from the **Security & Workspace Features** card on the **Account** tab (`app/templates/index.html`).
-  - Keep **only** security details there (CSRF protection, strict Content-Security-Policy, HTTPS-only cookies, session security, and password handling). Move general feature explanations to the landing page / `Readme.md`.
-- **Bug fix — 404 after deleting a group (`fix/group-delete-404`, Pending / Planned):**
-  - Replace `db.get_or_404(Group, group_id)` in `app/routes/groups.py` (`delete_group` and `view_group`) with `db.session.get()` + flash (`"That group no longer exists or was already deleted."`) + redirect to `/`.
-  - In `app/static/js/service-warmup.js`, keep submit buttons disabled after `/healthz` resolves (avoid calling `restoreButtons()` before `form.requestSubmit()`) so slow Render responses cannot trigger a double-submit 404 on `POST /groups/<id>/delete`.
-  - Add regression tests for double-delete and stale `GET /groups/<id>` navigation.
-- **Planned 5-phase feature expansion (aligned via `/grill-me` 2026-12-26, awaiting approval to execute Phase 1):**
-  1. **Phase 1 (`feat/task-deadlines`):** Remove 48h auto-delete, add optional `due_at` deadline (exact date/time or countdown presets), secondary **Nearing Deadline** sort view, accessible urgency pill ramp (grey → red → brown/black), and idempotent `ensure_schema()` startup migration helper.
-  2. **Phase 2 (`feat/flares-system`):** L2+-managed reusable message flares (max 3/task, attachable by L1+) + 1 active approved user flare per user (L1 requestable, hidden until approved; edits reset to pending) with dedicated **Approvals** queue inside Users tab.
-  3. **Phase 3 (`feat/groups-crud`):** Groups CRUD (L2 own / L3 all, about section, member add/remove, hidden from Guests L0) + optional "Also show on Public Board" toggle on group tasks.
-  4. **Phase 4 (`feat/task-completion-history`):** Task completion approval workflow (L1+ marks complete → L2+ or group creator L2/L3 confirms/rejects with optional note) + dedicated **History** top-nav tab separating Public and Group completed tasks.
-  5. **Phase 5 (`feat/safe-group-deletion`):** High-friction group deletion (exact group name type-to-confirm, atomic routing of pending tasks to public/delete/another group and completed tasks to public history/delete).
-- **Render-Neon production recovery:** Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
-- **Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
+- **`[PAUSED]` `[SEMI-IMPLEMENTABLE — check impact]` Free Google OAuth ("Sign in with Google"):**
+  - *Discussed design:* Server-side redirect flow via **`Authlib`** (free, no billing card required, preserves strict CSP `script-src`, works with Render free tier + `/healthz` warm-up). Add nullable/unique `google_sub` (`VARCHAR(64)`) + nullable `email` (`VARCHAR(254)`) on `User` via `ensure_schema()`, gated behind `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` env vars (button hidden when unset). Always assign **Level 1** to new Google accounts; verify `email_verified` + `state`/PKCE.
+  - *Open questions (re-ask before building):* (1) Auto-generate username from Google name/email prefix or let the user pick one first? (2) Allow existing password accounts to link Google from the **Account** tab? (3) Okay to add `Authlib` to `requirements.txt`?
+  - *Impact note (since discussion):* `feat/role-levels-and-url-hardening` (`4b31903`) added strict L1-only / single-L3 rules, hidden L3 accounts, and `guard_url_injection()`. Ensure OAuth callback and Account linking never expose/link/create L3 accounts and verify Google callback query params pass `guard_url_injection()`.
+- **`[PAUSED]` `[SEMI-IMPLEMENTABLE — check impact]` No-reload / AJAX UX:**
+  - *Discussed goal:* Avoid full-page reloads on button clicks and prevent accidental double-submits on slow connections.
+  - *Impact note (since discussion):* Slow-internet double-submits are already mitigated for standard POST forms by `service-warmup.js` (`f701e1c` keeps submit buttons disabled after `/healthz` resolves). If we revisit AJAX later, avoid the reverted `ajax.js` bugs (use `textContent` for toasts, respect `event.submitter`/`formaction`, and refresh metric chips/tab counts/History together) — ask what scope the user wants before building.
+- **`[ACTIVE]` Legacy `main` branch retirement:** Keep `main` until `master` is live and repository settings/collaborators are migrated, then archive/remove `main`.
+- **Completed / Resolved (moved out of pending):**
+  - *UX cleanup — Trim Account tab to security details only:* Complete (`chore/account-tab-security-only`, merged `23af069`).
+  - *Bug fix — 404 after deleting a group:* Complete (`fix/group-delete-redirect`, merged `f701e1c`).
+  - *5-phase feature expansion (deadlines, flares, groups, completion/history, safe deletion):* All 5 phases complete (merged on `dev`).
+  - *Render-Neon production recovery:* Resolved (2026-12-26) — live site online at `https://taskmaster-pro-nkbe.onrender.com/`. Keep monitoring `/healthz` after each promotion.
 
 ## Details
+
+### 2026-12-27 — Context-switch logging rule & agenda backfill
+- **Branch:** `docs/context-switch-and-backfill` (branched from `dev` at `e0703ed`).
+- **Updated:** Global `coding-with-omkar` skill (`C:\Users\omkar\.gemini\config\skills\coding-with-omkar\SKILL.md`), `DEVELOPMENT.md`, `.github/copilot-instructions.md`, and `AI_PROGRESS.md`.
+- **Backfilled / cleaned up in `AI_PROGRESS.md`:** Removed raw `// user addons` comment; logged **Free Google OAuth** and **No-reload / AJAX UX** under **Future Evolution Agenda** with `[PAUSED]` / `[SEMI-IMPLEMENTABLE — check impact]` tags, open questions, and impact notes from `f701e1c` and `4b31903`; marked completed items accurately (Account tab trim, group-delete redirect, 5-phase expansion, Render-Neon recovery).
+- **Git audit check:** Confirmed `23af069`, `f701e1c`, `4b31903`, and `e0703ed` are all logged with a clean working tree. Docs-only change.
+- **Push / promotion:** Local only until user explicitly approves pushing via `.\scripts\push-dev.ps1`.
 
 ### 2026-12-27 — Add post-feature & post-cutoff git/log audit policy
 - **Branch:** `docs/git-log-audit-policy` (branched from `dev` at `4b31903`).
