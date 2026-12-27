@@ -1,0 +1,219 @@
+{# Partial: metrics strip + active task list. Swapped in place by ajax.js. #}
+{% set role_level = role_level|int %}
+{% set user_id = user_id|default(session.get('user_id', 0))|int %}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h5 fw-bold mb-0 me-1">Tasks</h1>
+        <span class="tm-chip"><strong>{{ task_items|length }}</strong> active</span>
+        {% if overdue_count %}
+        <span class="tm-chip is-danger"><strong>{{ overdue_count }}</strong> overdue</span>
+        {% endif %}
+        {% if pending_completion_count %}
+        <span class="tm-chip is-warning"><strong>{{ pending_completion_count }}</strong> awaiting review</span>
+        {% endif %}
+        {% if role_level == 0 %}
+        <span class="tm-chip"><i class="bi bi-eye" aria-hidden="true"></i> Read-only</span>
+        {% endif %}
+    </div>
+
+    <div class="tm-sort-group" role="group" aria-label="Sort tasks">
+        <a href="{{ url_for('tasks.index', sort='published') }}"
+            class="tm-sort-link {% if sort_mode != 'deadline' %}active{% endif %}"
+            aria-current="{{ 'true' if sort_mode != 'deadline' else 'false' }}">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span>Published</span>
+        </a>
+        <a href="{{ url_for('tasks.index', sort='deadline') }}"
+            class="tm-sort-link {% if sort_mode == 'deadline' %}active{% endif %}"
+            aria-current="{{ 'true' if sort_mode == 'deadline' else 'false' }}">
+            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+            <span>Nearing Due</span>
+        </a>
+    </div>
+</div>
+
+<div class="tm-card overflow-hidden">
+    {% if role_level >= 1 %}
+    <div class="tm-composer">
+        <form action="{{ url_for('tasks.add_task') }}" method="POST" data-ajax="1" aria-label="Add a new task">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="d-flex align-items-center gap-2">
+                <label for="newTaskInput" class="visually-hidden">New task description</label>
+                <input type="text" id="newTaskInput" name="new_task" class="form-control tm-composer-input flex-grow-1"
+                    placeholder="Add a task…" maxlength="2000" required>
+                <button class="btn tm-icon-btn flex-shrink-0" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#newTaskOptions"
+                    aria-expanded="false" aria-controls="newTaskOptions"
+                    title="Add deadline or flares" aria-label="More options: deadline and flares">
+                    <i class="bi bi-sliders2" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-tm-primary px-3 px-sm-4 flex-shrink-0 d-inline-flex align-items-center gap-1" type="submit">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span class="d-none d-sm-inline">Add</span>
+                </button>
+            </div>
+
+            <div class="collapse mt-2 pt-2 border-top" id="newTaskOptions" style="border-color: var(--tm-border) !important;">
+                <div class="d-flex flex-wrap align-items-center gap-2" data-deadline-group>
+                    <label for="newDeadlineMode" class="small fw-semibold text-secondary mb-0">
+                        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Deadline
+                    </label>
+                    <select id="newDeadlineMode" name="deadline_mode" class="form-select form-select-sm w-auto bg-white" data-deadline-mode>
+                        <option value="none" selected>None</option>
+                        <option value="preset">Countdown</option>
+                        <option value="exact">Date &amp; time (UTC)</option>
+                    </select>
+                    <select name="deadline_preset" class="form-select form-select-sm w-auto bg-white d-none" aria-label="Countdown preset" data-deadline-preset>
+                        <option value="1h">In 1 hour</option>
+                        <option value="6h">In 6 hours</option>
+                        <option value="24h" selected>In 24 hours</option>
+                        <option value="3d">In 3 days</option>
+                        <option value="7d">In 7 days</option>
+                        <option value="custom">Custom hours…</option>
+                    </select>
+                    <input type="number" name="deadline_custom_hours" class="form-control form-control-sm bg-white d-none"
+                        style="max-width: 115px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
+                    <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
+                        aria-label="Exact deadline date and time UTC" data-deadline-exact>
+                </div>
+                {% if message_flares %}
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
+                    <span class="small fw-semibold text-secondary">
+                        <i class="bi bi-tags me-1" aria-hidden="true"></i>Flares
+                        <span class="fw-normal" data-flare-count>(0/{{ max_flares_per_task }})</span>
+                    </span>
+                    {% for flare in message_flares %}
+                    <label class="tm-flare-check">
+                        <input type="checkbox" name="flare_ids" value="{{ flare.id }}" class="tm-flare-checkbox">
+                        <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if task_items %}
+    <div role="list" aria-label="Active tasks" class="tm-task-list">
+        {% for item in task_items %}
+        {% set task = item.task %}
+        {% set can_manage_task = role_level >= 2 or (role_level == 1 and task.user_id == user_id) %}
+        {% set attached_ids = task.flares|map(attribute='id')|list %}
+        <article class="tm-clean-row {% if task.status == 'pending_approval' %}is-pending{% endif %}" role="listitem" id="task-{{ task.id }}">
+            <span class="tm-avatar mt-1" aria-hidden="true">{{ task.creator.username[:2] }}</span>
+
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                    <div class="tm-task-title text-break">{{ task.task }}</div>
+                    {% if task.due_at %}
+                    <span class="tm-deadline-pill is-{{ item.deadline_tier }} flex-shrink-0"
+                        title="Due {{ task.due_at.strftime('%d %b %Y, %H:%M') }} UTC">
+                        <i class="bi {{ item.deadline_icon }}" aria-hidden="true"></i> {{ item.deadline_label }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="tm-clean-meta">
+                    <span class="fw-medium">{{ task.creator.username }}</span>
+                    {% if task.creator.has_approved_flare %}
+                    <span class="tm-flare-pill tm-flare-{{ task.creator.flare_color }} is-user-flare">
+                        {{ task.creator.flare_label }}
+                    </span>
+                    {% endif %}
+                    <span aria-hidden="true">·</span>
+                    <span>{{ task.date_created.strftime('%d %b, %H:%M') }}</span>
+                    {% if task.group and role_level >= 1 %}
+                    <a href="{{ url_for('groups.view_group', group_id=task.group.id) }}" class="tm-meta-link">
+                        <i class="bi bi-collection" aria-hidden="true"></i> {{ task.group.name }}
+                    </a>
+                    {% elif task.group %}
+                    <span class="tm-meta-muted"><i class="bi bi-collection" aria-hidden="true"></i> Group</span>
+                    {% endif %}
+                    {% for flare in task.flares %}
+                    <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
+                    {% endfor %}
+                    {% if task.status == 'pending_approval' %}
+                    <span class="tm-status-pill is-pending">
+                        <i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting approval
+                    </span>
+                    {% elif task.review_note %}
+                    <span class="tm-status-pill is-returned" title="Returned note: {{ task.review_note }}">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{ task.review_note }}
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-1 flex-shrink-0 align-self-start align-self-sm-center">
+                {% if task.status == 'active' %}
+                <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST" data-ajax="1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn tm-icon-btn is-success" title="Mark complete (requires approval)" aria-label="Mark task complete">
+                        <i class="bi bi-check2" aria-hidden="true"></i>
+                    </button>
+                </form>
+                {% elif task.status == 'pending_approval' and item.can_approve %}
+                <button type="button" class="btn btn-sm btn-success fw-semibold px-2"
+                    data-bs-toggle="modal" data-bs-target="#reviewTaskModal"
+                    data-task-text="{{ task.task }}"
+                    data-approve-action="{{ url_for('tasks.approve_complete', task_id=task.id) }}"
+                    data-reject-action="{{ url_for('tasks.reject_complete', task_id=task.id) }}"
+                    data-return-to="">
+                    Review
+                </button>
+                {% endif %}
+
+                {% if can_manage_task %}
+                <div class="dropdown">
+                    <button class="btn tm-icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Task actions">
+                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2"
+                                data-bs-toggle="modal" data-bs-target="#editTaskModal"
+                                data-edit-action="{{ url_for('tasks.edit_task', task_id=task.id) }}"
+                                data-task-text="{{ task.task }}"
+                                data-due-value="{{ item.due_input_value }}"
+                                data-flare-ids="{{ attached_ids|join(',') }}"
+                                data-is-group="{{ '1' if task.group_id else '0' }}"
+                                data-is-public="{{ '1' if task.is_public else '0' }}"
+                                data-return-to="">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Edit task, deadline &amp; flares
+                            </button>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <button type="button" class="dropdown-item text-danger d-flex align-items-center gap-2"
+                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                data-confirm-title="Delete task?"
+                                data-confirm-body="This will permanently remove this task for everyone."
+                                data-confirm-action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
+                                data-confirm-cta="Delete Task">
+                                <i class="bi bi-trash3" aria-hidden="true"></i> Delete task
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="tm-empty-state">
+        <div class="tm-empty-icon" aria-hidden="true"><i class="bi bi-clipboard-check"></i></div>
+        <h2 class="h6 fw-bold text-dark mb-1">All caught up</h2>
+        <p class="small mb-0">
+            {% if role_level >= 1 %}
+            No active tasks right now. Add one above to get started.
+            {% else %}
+            No active tasks right now. Check back later for updates.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
+</div>
