@@ -105,6 +105,7 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Enable Google sign-in/linking only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured; use Authlib's server-side OIDC authorization-code flow with state and S256 PKCE, and reject unverified email claims.
 - Identify linked accounts by Google's unique `sub`, never by email matching. Linking is initiated only by the already authenticated L1/L2 account through a CSRF-protected Account action; never replace an existing Google identity.
 - New Google identities require a user-chosen unique username and always create L1 accounts. Do not expose Google sign-in/linking for L3 accounts; retain password access for Superadmins.
+- Keep live provider verification opt-in via `GOOGLE_OAUTH_LIVE_URL` against the deployed app, with credentials stored only in Render; the smoke test validates the real authorization redirect, while complete sign-in remains a browser check.
 
 ## 2026-12-27 — Self-service-only account creation
 

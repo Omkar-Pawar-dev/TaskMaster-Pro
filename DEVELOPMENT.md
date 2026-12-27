@@ -44,3 +44,17 @@ python -m compileall -q app run.py seed.py scripts tests
 python -m unittest discover -s tests -v
 node --test tests/service-warmup.test.mjs
 ```
+
+The Google OAuth live smoke test is opt-in and targets the deployed app, whose
+client credentials stay in Render. Set `GOOGLE_OAUTH_LIVE_URL` to the service
+origin to verify that `/login/google` redirects to Google's authorization
+endpoint with state and S256 PKCE, then run:
+
+```powershell
+$env:GOOGLE_OAUTH_LIVE_URL = "https://<your-service-host>"
+python -m unittest discover -s tests -p test_google_oauth.py -v
+Remove-Item Env:GOOGLE_OAUTH_LIVE_URL
+```
+
+This smoke test does not complete interactive consent or verify a token
+exchange; finish a real sign-in in the browser to validate the full flow.
