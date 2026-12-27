@@ -22,6 +22,7 @@ Use `.github/copilot-instructions.md` and the focused profiles in `.github/agent
 
 - **`AI_PROGRESS.md`:** Update **both** the top-level Build Progress table and the Details section on every completed step (include branch, commit SHA, exact test counts, push/promotion status, and any Future Evolution Agenda items).
 - **Post-feature & post-cutoff audit:** Every time a feature is finished or a chat resumes after a model/token-limit cutoff, inspect `git status`, `git diff`, and `git log --oneline -n 15`. Verify that every recent commit is reflected in `AI_PROGRESS.md` (table + details), `AI_DECISIONS.md`, and `USER_FLOWS.md` (backfill any missing entries), and check for and fix any rough patches/half-written code left by a restart before running the full test suite.
+- **Context-switch preservation & stale-idea tags:** Before switching direction to another task, log discussed points, trade-offs, and open questions under **Future Evolution Agenda** in `AI_PROGRESS.md`. Tag paused or affected ideas (`[ACTIVE]`, `[PAUSED]`, `[STALE — review before building]`, `[SEMI-IMPLEMENTABLE — check impact]`) with a 1-line reason, and ask what should change before implementing them later.
 - **`AI_DECISIONS.md`:** Record durable engineering and UX choices concisely.
 - **`USER_FLOWS.md`:** Update on every code change that adds, removes, or changes any user-facing screen, control, navigation path, or interaction flow.
 
