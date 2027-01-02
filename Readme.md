@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/assets/readme-header.png" alt="TaskMaster Pro — Role-aware shared task board" width="100%" />
+
 # TaskMaster Pro
 
 **A role-aware task management workspace built with Flask**
@@ -17,11 +19,12 @@
 
 ## Overview
 
-TaskMaster Pro is a shared task board with authentication, self-service account creation, and role-based permissions. It supports read-only guest access, standard users, managers, and superadmins. Tasks older than 48 hours are automatically removed when the dashboard is opened, with live countdown pills showing time remaining.
+TaskMaster Pro is a shared task board with authentication, self-service account creation, role-based permissions, groups, flares, optional task deadlines, and a completion History stash. It supports read-only guest access, standard users, managers, and superadmins.
 
 ## Features
 
-- **Shared task board** with quick-add composer, inline editing, live 48-hour expiry countdown pills, and friendly empty states
+- **Shared task board** with quick-add composer, inline editing, optional deadlines with urgency pills (**Nearing Deadline** sort view), and friendly empty states
+- **Groups, flares & completion history** with private/shared groups (atomic safe group deletion), up to 3 message flares per task, moderated user role flares, and a completion request/approve/reject **History** stash
 - **Self-service Level 1 signup** directly on the sign-in page (`POST /register`) with duplicate-username checks and live password-match feedback
 - **Optional Google sign-in** with user-chosen usernames for new Level 1 accounts and explicit Google linking for existing Level 1/2 accounts
 - **Owner-scoped task CRUD** for Level 1 users (edit/delete your own tasks; view others' tasks read-only)
@@ -109,3 +112,10 @@ TaskMaster-Pro/
 ├── run.py               # Gunicorn application entry point
 └── seed.py              # Initial superadmin bootstrap
 ```
+
+## Contributing & Security
+
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, verification commands, branch rules (`dev` PRs only), and starter contribution ideas.
+- **Roadmap & Changelog:** Track upcoming milestones (including the `1.0.0` "Working on it" task button) and Non-Goals in [ROADMAP.md](ROADMAP.md) and changes in [CHANGELOG.md](CHANGELOG.md).
+- **Security:** Report vulnerabilities privately via [GitHub Private Vulnerability Reporting](SECURITY.md) — never open a public issue.
+- **Wiki:** Browse onboarding, architecture, and FAQ guides in the [GitHub Wiki](https://github.com/Omkar-Pawar-dev/TaskMaster-Pro/wiki).
