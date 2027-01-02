@@ -9,6 +9,7 @@ EXCLUDED_TOP_LEVEL = frozenset({
     ".agents",
     ".vscode",
     ".cursor",
+    ".deslop",
     "tests",
     "scripts",
     "node_modules",
