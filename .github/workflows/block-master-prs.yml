@@ -1,0 +1,31 @@
+name: Block PRs targeting master
+
+on:
+  pull_request_target:
+    branches: [master]
+    types: [opened, reopened, edited]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  redirect-to-dev:
+    name: Redirect pull requests to dev
+    if: github.event.pull_request.user.login != 'Omkar-Pawar-dev'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment and close PR against master
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "$(cat <<'EOF'
+          Thanks for contributing to **TaskMaster Pro**!
+
+          The \`master\` branch is reserved strictly for verified, CI-promoted production snapshots and does not accept direct pull requests.
+
+          Please re-open your pull request targeting the **\`dev\`** branch instead. See [CONTRIBUTING.md](https://github.com/Omkar-Pawar-dev/TaskMaster-Pro/blob/dev/CONTRIBUTING.md) for the branch and verification workflow.
+          EOF
+          )"
+          gh pr close "$PR_NUMBER" --repo "$REPO"
