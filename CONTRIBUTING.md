@@ -105,6 +105,8 @@ These ideas are grounded directly in the current codebase. Please comment on or 
    - Add tests for repeated clicks while `/healthz` is waking, error recovery wording, and form submissions without `data-warmup` attributes.
 4. **Client-side task search / flare filter on the board**
    - Add a lightweight, CSP-safe filter bar in `app/templates/index.html` and `app/static/js/ui.js` to filter visible tasks by text or attached `MessageFlare`.
+5. **Simplify repeated route guards in `app/routes/flares.py` and `app/routes/groups.py`**
+   - Extract a shared `_review_user_flare(user_id, new_status, ...)` helper for `approve_user_flare` / `reject_user_flare` in `app/routes/flares.py`, and a tiny `_get_group_or_redirect()` helper for the repeated missing-group lookup/flash/redirect block in `app/routes/groups.py` (no behavior change; keep existing tests green).
 
 ### Intermediate Ideas
 
@@ -122,4 +124,7 @@ These ideas are grounded directly in the current codebase. Please comment on or 
 - [Roadmap](ROADMAP.md) — planned milestones and explicit **Non-Goals**
 - [Changelog](CHANGELOG.md) — release history and `[Unreleased]` work
 - [Security Policy](SECURITY.md) — private vulnerability reporting and security scope
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community expectations (Contributor Covenant v2.1)
+- [Support](SUPPORT.md) — where to ask questions, report bugs, or request features
+- [License](LICENSE) — MIT License
 - [GitHub Wiki](https://github.com/Omkar-Pawar-dev/TaskMaster-Pro/wiki) — quick onboarding, architecture overview, and FAQ
