@@ -7,9 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Planned
-- "Working on it" button beside each task (targeted for `1.0.0`).
+- None queued currently — see [`ROADMAP.md`](ROADMAP.md) for `1.0.x` and `1.1.0` items.
 
 ### Added
+- **"Working on it" task claiming (`1.0.0`):** `TaskWorker` model and `Todo.max_workers` (`1` default, `2`, `3`, `5`, or `All`/unlimited), global 3-task cap per user across Public Board & Groups (counting `active` + `pending_approval`), compact global **Working on** box above the task list (`X/3` counter + quick **Stop**), per-task worker chips & manager force-remove, lowering-limit guard, and unchecked-by-default **free workers on reject** checkbox in `#reviewTaskModal`.
 - Contributor governance & onboarding files: `SECURITY.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `CHANGELOG.md`, `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `.github/ISSUE_TEMPLATE/feature_request.yml`, and `.github/workflows/block-master-prs.yml`.
 - Optional `.deslop/` ignore entry in `.gitignore`.
 

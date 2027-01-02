@@ -1,5 +1,5 @@
 from flask import Blueprint, request, session, redirect, url_for, flash
-from app.models import Group, GroupMember, MessageFlare, Todo, User
+from app.models import Group, GroupMember, MessageFlare, TaskWorker, Todo, User
 from app import db
 from app.decorators import requires_level
 
@@ -115,6 +115,9 @@ def delete_user(user_id):
         return redirect(url_for('tasks.index'))
 
     GroupMember.query.filter_by(user_id=target_user.id).delete(
+        synchronize_session=False
+    )
+    TaskWorker.query.filter_by(user_id=target_user.id).delete(
         synchronize_session=False
     )
     GroupMember.query.filter_by(added_by_id=target_user.id).update(

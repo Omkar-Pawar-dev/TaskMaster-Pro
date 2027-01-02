@@ -193,6 +193,50 @@
                     </div>
                 </div>
 
+                {% if role_level >= 1 %}
+                <!-- Compact Global "Working On" Box -->
+                <div class="tm-working-box mb-3 {% if not my_working_tasks %}is-empty{% endif %}" aria-label="Tasks you are working on">
+                    <div class="tm-working-box-header">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="small fw-bold"><i class="bi bi-play-circle-fill me-1" style="color: var(--tm-primary);" aria-hidden="true"></i>Working on</span>
+                            <span class="tm-chip {% if at_working_limit %}is-warning{% endif %}">
+                                <strong>{{ my_working_tasks|length }}/{{ max_active_tasks }}</strong>
+                            </span>
+                            {% if not my_working_tasks %}
+                            <span class="small text-secondary">Click <strong>Working on it</strong> on any task below to track it here.</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if my_working_tasks %}
+                    <div>
+                        {% for wt in my_working_tasks %}
+                        <div class="tm-working-item">
+                            <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                                <span class="small fw-medium text-truncate">{{ wt.task }}</span>
+                                {% if wt.group %}
+                                <a href="{{ url_for('groups.view_group', group_id=wt.group.id) }}" class="badge text-bg-secondary text-decoration-none flex-shrink-0">
+                                    {{ wt.group.name }}
+                                </a>
+                                {% else %}
+                                <span class="badge text-bg-light border text-secondary flex-shrink-0">Public</span>
+                                {% endif %}
+                                {% if wt.status == 'pending_approval' %}
+                                <span class="tm-status-pill is-pending flex-shrink-0">Pending review</span>
+                                {% endif %}
+                            </div>
+                            {% if wt.status == 'active' %}
+                            <form action="{{ url_for('tasks.unwork_task', task_id=wt.id) }}" method="POST" class="flex-shrink-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-secondary tm-work-btn" aria-label="Stop working on task">Stop</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
                 <div class="tm-card overflow-hidden">
                     <!-- 1-Line WhatsApp-Style Composer (Options stowed cleanly behind button) -->
                     {% if role_level >= 1 %}
@@ -237,6 +281,15 @@
                                         style="max-width: 115px;" min="0.25" max="8760" step="0.25" placeholder="Hours" aria-label="Custom countdown hours" data-deadline-custom>
                                     <input type="datetime-local" name="deadline_exact" class="form-control form-control-sm w-auto bg-white d-none"
                                         aria-label="Exact deadline date and time UTC" data-deadline-exact>
+                                    <label for="newMaxWorkers" class="small fw-semibold text-secondary mb-0 ms-sm-2">
+                                        <i class="bi bi-people me-1" aria-hidden="true"></i>Workers
+                                    </label>
+                                    <select id="newMaxWorkers" name="max_workers" class="form-select form-select-sm w-auto bg-white" aria-label="Maximum workers allowed on this task">
+                                        {% for n in worker_limit_choices %}
+                                        <option value="{{ n }}" {% if n == 1 %}selected{% endif %}>{{ n }}</option>
+                                        {% endfor %}
+                                        <option value="all">All (unlimited)</option>
+                                    </select>
                                 </div>
                                 {% if message_flares %}
                                 <div class="d-flex flex-wrap align-items-center gap-2 mt-2" data-flare-picker data-max-flares="{{ max_flares_per_task }}">
@@ -299,6 +352,22 @@
                                     {% for flare in task.flares %}
                                     <span class="tm-flare-pill tm-flare-{{ flare.color }}">{{ flare.name }}</span>
                                     {% endfor %}
+                                    {% if item.worker_count or task.max_workers != 1 %}
+                                    <span class="tm-meta-muted" title="Active workers / limit">
+                                        <i class="bi bi-people" aria-hidden="true"></i> {{ item.worker_count }}/{{ item.worker_limit_label }}
+                                    </span>
+                                    {% endif %}
+                                    {% for vw in item.visible_workers %}
+                                    <span class="tm-worker-chip">
+                                        {{ vw.label }}
+                                        {% if vw.can_remove %}
+                                        <form action="{{ url_for('tasks.remove_worker', task_id=task.id, target_user_id=vw.worker.user_id) }}" method="POST" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="tm-worker-remove" title="Remove {{ vw.label }} from this task" aria-label="Remove {{ vw.label }} from this task">&times;</button>
+                                        </form>
+                                        {% endif %}
+                                    </span>
+                                    {% endfor %}
                                     {% if task.status == 'pending_approval' %}
                                     <span class="tm-status-pill is-pending">
                                         <i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting approval
@@ -315,6 +384,29 @@
                             {% if role_level >= 1 %}
                             <div class="d-flex align-items-center gap-1 flex-shrink-0 align-self-start align-self-sm-center">
                                 {% if task.status == 'active' %}
+                                {% if item.is_working %}
+                                <form action="{{ url_for('tasks.unwork_task', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-primary tm-work-btn" title="Stop working on this task" aria-label="Stop working on task">
+                                        <i class="bi bi-pause-fill" aria-hidden="true"></i> Stop
+                                    </button>
+                                </form>
+                                {% elif item.is_full %}
+                                <button type="button" class="btn btn-outline-secondary tm-work-btn" disabled title="Task worker limit reached ({{ item.worker_count }}/{{ item.worker_limit_label }})">
+                                    Full
+                                </button>
+                                {% elif at_working_limit %}
+                                <button type="button" class="btn btn-outline-secondary tm-work-btn" disabled title="You are already working on {{ max_active_tasks }} tasks">
+                                    Limit {{ max_active_tasks }}/{{ max_active_tasks }}
+                                </button>
+                                {% else %}
+                                <form action="{{ url_for('tasks.work_task', task_id=task.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-outline-primary tm-work-btn" title="Start working on this task">
+                                        Working on it
+                                    </button>
+                                </form>
+                                {% endif %}
                                 <form action="{{ url_for('tasks.request_complete', task_id=task.id) }}" method="POST">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn tm-icon-btn is-success" title="Mark complete (requires approval)" aria-label="Mark task complete">
@@ -347,6 +439,7 @@
                                                 data-flare-ids="{{ attached_ids|join(',') }}"
                                                 data-is-group="{{ '1' if task.group_id else '0' }}"
                                                 data-is-public="{{ '1' if task.is_public else '0' }}"
+                                                data-max-workers="{{ item.max_workers_value }}"
                                                 data-return-to="">
                                                 <i class="bi bi-pencil" aria-hidden="true"></i> Edit task, deadline &amp; flares
                                             </button>
@@ -858,6 +951,16 @@
                         </div>
                     </div>
                     {% endif %}
+                    <div class="mb-3">
+                        <label for="editMaxWorkers" class="form-label">Max workers on this task</label>
+                        <select id="editMaxWorkers" name="max_workers" class="form-select form-select-sm w-auto">
+                            {% for n in worker_limit_choices %}
+                            <option value="{{ n }}">{{ n }}</option>
+                            {% endfor %}
+                            <option value="all">All (unlimited)</option>
+                        </select>
+                        <div class="form-text">Cannot be lowered below the current number of active workers.</div>
+                    </div>
                     <div class="form-check form-switch d-none" id="editTaskPublicWrap">
                         <input class="form-check-input" type="checkbox" role="switch" id="editTaskIsPublic" name="is_public" value="1">
                         <label class="form-check-label small fw-semibold" for="editTaskIsPublic">Also show on Public Board</label>
@@ -885,7 +988,13 @@
                     <p class="small text-secondary mb-2">Confirm whether this task is complete:</p>
                     <div class="p-3 rounded-3 mb-3 small fw-medium" style="background: var(--tm-surface-subtle);" id="reviewTaskPreview"></div>
                     <label for="reviewNoteInput" class="form-label small">Optional reviewer note</label>
-                    <input type="text" id="reviewNoteInput" name="review_note" class="form-control" maxlength="300" placeholder="e.g. Verified and shipped">
+                    <input type="text" id="reviewNoteInput" name="review_note" class="form-control mb-3" maxlength="300" placeholder="e.g. Verified and shipped">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="1" id="reviewFreeWorkers" name="free_workers">
+                        <label class="form-check-label small" for="reviewFreeWorkers">
+                            If rejecting, also free current workers' slots <span class="text-secondary">(default: keep them assigned)</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="modal-footer border-top-0 pt-0 d-flex justify-content-between">
                     <button type="submit" id="reviewRejectBtn" formaction="" class="btn btn-outline-danger fw-semibold">Reject &amp; Return</button>

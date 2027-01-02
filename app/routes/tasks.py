@@ -1,6 +1,17 @@
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
-from app.models import FLARE_COLORS, MAX_FLARES_PER_TASK, Group, MessageFlare, User, Todo, utc_now_naive
+from app.models import (
+    FLARE_COLORS,
+    MAX_ACTIVE_TASKS_PER_USER,
+    MAX_FLARES_PER_TASK,
+    WORKER_LIMIT_CHOICES,
+    Group,
+    MessageFlare,
+    TaskWorker,
+    Todo,
+    User,
+    utc_now_naive,
+)
 from app.routes.groups import can_view_group, get_visible_groups
 from app import db
 from app.decorators import requires_level
@@ -157,6 +168,59 @@ def _resolve_selected_flares(form):
 MAX_REVIEW_NOTE_LEN = 300
 
 
+def _parse_max_workers(form):
+    """Parse task worker limit from form. Returns (value_or_none, error_message).
+
+    ``None`` represents unlimited ("all"). Allowed numeric choices are WORKER_LIMIT_CHOICES.
+    """
+    raw = (form.get("max_workers") or "1").strip().lower()
+    if raw in ("all", "unlimited", "0", "none"):
+        return None, None
+    try:
+        limit = int(raw)
+    except (TypeError, ValueError):
+        return 1, "Invalid worker limit selection."
+    if limit not in WORKER_LIMIT_CHOICES:
+        return 1, "Worker limit must be 1, 2, 3, 5, or All (unlimited)."
+    return limit, None
+
+
+def _can_remove_worker(task, target_worker, actor_user_id, actor_role_level):
+    """Users can stop their own active task; L2/L3 can force-remove permitted lower/equal workers."""
+    level = int(actor_role_level or 0)
+    if level <= 0 or target_worker is None:
+        return False
+    if level >= 3:
+        return True
+    # Protect L3 workers from non-L3 removal
+    if target_worker.user and target_worker.user.role_level >= 3:
+        return False
+    if level == 2:
+        if task.group_id is None:
+            return True
+        return task.group is not None and task.group.created_by_id == actor_user_id
+    return False
+
+
+def get_user_working_tasks(user_id):
+    """Return global active + pending_approval tasks the user is currently working on."""
+    if not user_id:
+        return []
+    return (
+        Todo.query.join(TaskWorker, TaskWorker.todo_id == Todo.id)
+        .filter(
+            TaskWorker.user_id == user_id,
+            Todo.status.in_(("active", "pending_approval")),
+        )
+        .order_by(TaskWorker.started_at.asc(), Todo.id.asc())
+        .all()
+    )
+
+
+def _clear_task_workers(task_id):
+    TaskWorker.query.filter_by(todo_id=task_id).delete(synchronize_session=False)
+
+
 def _can_approve_completion(task, user_id, role_level):
     """L3 approves anything; L2+ approves public tasks; group creator L2 (or L3) approves group tasks."""
     level = int(role_level or 0)
@@ -168,13 +232,30 @@ def _can_approve_completion(task, user_id, role_level):
 
 
 def build_task_items(tasks, now, sort_mode="published", user_id=None, role_level=0):
-    """Attach deadline urgency metadata and approval flags, and sort tasks."""
+    """Attach deadline urgency metadata, worker state, and approval flags, and sort tasks."""
     overdue_count = 0
     task_items = []
     for task in tasks:
         meta = _compute_deadline_meta(task.due_at, now)
         if meta["is_overdue"]:
             overdue_count += 1
+        worker_rows = list(task.workers or [])
+        is_working = bool(user_id and any(w.user_id == user_id for w in worker_rows))
+        worker_count = len(worker_rows)
+        is_full = task.max_workers is not None and worker_count >= task.max_workers
+        visible_workers = []
+        for w in worker_rows:
+            is_hidden_l3 = (
+                w.user is not None
+                and w.user.role_level >= 3
+                and int(role_level or 0) < 3
+                and w.user_id != user_id
+            )
+            visible_workers.append({
+                "worker": w,
+                "label": "Superadmin" if is_hidden_l3 else (w.user.username if w.user else "Unknown"),
+                "can_remove": _can_remove_worker(task, w, user_id, role_level),
+            })
         task_items.append({
             "task": task,
             "deadline_label": meta["label"],
@@ -183,6 +264,12 @@ def build_task_items(tasks, now, sort_mode="published", user_id=None, role_level
             "is_overdue": meta["is_overdue"],
             "due_input_value": task.due_at.strftime("%Y-%m-%dT%H:%M") if task.due_at else "",
             "can_approve": _can_approve_completion(task, user_id, role_level),
+            "worker_count": worker_count,
+            "worker_limit_label": "∞" if task.max_workers is None else str(task.max_workers),
+            "max_workers_value": "all" if task.max_workers is None else str(task.max_workers),
+            "is_working": is_working,
+            "is_full": is_full,
+            "visible_workers": visible_workers,
         })
 
     if sort_mode == "deadline":
@@ -257,6 +344,8 @@ def index():
     pending_completion_count = sum(
         1 for item in task_items if item["task"].status == "pending_approval"
     )
+    my_working_tasks = get_user_working_tasks(user_id) if role_level >= 1 else []
+    at_working_limit = len(my_working_tasks) >= MAX_ACTIVE_TASKS_PER_USER
 
     return render_template(
         'index.html',
@@ -274,6 +363,10 @@ def index():
         public_history=public_history,
         group_history=group_history,
         pending_completion_count=pending_completion_count,
+        my_working_tasks=my_working_tasks,
+        max_active_tasks=MAX_ACTIVE_TASKS_PER_USER,
+        at_working_limit=at_working_limit,
+        worker_limit_choices=WORKER_LIMIT_CHOICES,
     )
 
 
@@ -319,6 +412,11 @@ def add_task():
         flash(flare_err, "error")
         return _redirect_after_task_action(target_group.id if target_group else None)
 
+    max_workers, worker_err = _parse_max_workers(request.form)
+    if worker_err:
+        flash(worker_err, "error")
+        return _redirect_after_task_action(target_group.id if target_group else None)
+
     is_public = True if target_group is None else (request.form.get("is_public") == "1")
     new_task = Todo(
         task=task_content,
@@ -326,6 +424,7 @@ def add_task():
         due_at=due_at,
         group_id=target_group.id if target_group else None,
         is_public=is_public,
+        max_workers=max_workers,
     )
     new_task.flares = selected_flares
     db.session.add(new_task)
@@ -381,6 +480,21 @@ def edit_task(task_id):
 
     if task_to_edit.group_id is not None and request.form.get("is_public_present") == "1":
         task_to_edit.is_public = request.form.get("is_public") == "1"
+
+    if "max_workers" in request.form:
+        max_workers, worker_err = _parse_max_workers(request.form)
+        if worker_err:
+            flash(worker_err, "error")
+            return _redirect_after_task_action(task_to_edit.group_id)
+        current_worker_count = TaskWorker.query.filter_by(todo_id=task_to_edit.id).count()
+        if max_workers is not None and max_workers < current_worker_count:
+            flash(
+                f"Cannot lower worker limit to {max_workers}: "
+                f"{current_worker_count} user(s) are currently working on this task.",
+                "error",
+            )
+            return _redirect_after_task_action(task_to_edit.group_id)
+        task_to_edit.max_workers = max_workers
 
     task_to_edit.task = new_content
     db.session.commit()
@@ -451,6 +565,7 @@ def approve_complete(task_id):
     task.completed_by_id = user_id
     task.completed_at = utc_now_naive()
     task.review_note = note or None
+    _clear_task_workers(task.id)
     db.session.commit()
     flash("Task confirmed complete and archived to History.", "success")
     return _redirect_after_task_action(task.group_id)
@@ -472,11 +587,118 @@ def reject_complete(task_id):
         return _redirect_after_task_action(task.group_id)
 
     note = (request.form.get("review_note") or "").replace("\x00", "").strip()[:MAX_REVIEW_NOTE_LEN]
+    free_workers = request.form.get("free_workers") == "1"
     task.status = "active"
     task.completed_by_id = None
     task.completed_at = None
     task.review_note = note or None
+    if free_workers:
+        _clear_task_workers(task.id)
     db.session.commit()
-    flash("Completion rejected — task returned to active.", "info")
+    if free_workers:
+        flash("Completion rejected — task returned to active and workers were freed.", "info")
+    else:
+        flash("Completion rejected — task returned to active (workers kept).", "info")
+    return _redirect_after_task_action(task.group_id)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/work', methods=['POST'])
+@requires_level(1)
+def work_task(task_id):
+    user_id = session.get('user_id')
+    role_level = int(session.get('role_level', 0))
+    task = db.session.get(Todo, task_id)
+    if not task:
+        flash("That task no longer exists.", "info")
+        return redirect(url_for("tasks.index"))
+
+    if task.group_id is not None and task.group is not None and not task.is_public:
+        if not can_view_group(task.group, user_id, role_level):
+            flash("Unauthorized: you do not have access to this group task.", "error")
+            return redirect(url_for("tasks.index"))
+
+    if task.status != "active":
+        flash("You can only start working on active tasks.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    existing = TaskWorker.query.filter_by(todo_id=task.id, user_id=user_id).first()
+    if existing:
+        flash("You're already working on this task.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    active_count = len(get_user_working_tasks(user_id))
+    if active_count >= MAX_ACTIVE_TASKS_PER_USER:
+        flash(
+            f"Limit reached: you can work on at most {MAX_ACTIVE_TASKS_PER_USER} tasks at once "
+            "(across Public Board and Groups).",
+            "error",
+        )
+        return _redirect_after_task_action(task.group_id)
+
+    current_workers = TaskWorker.query.filter_by(todo_id=task.id).count()
+    if task.max_workers is not None and current_workers >= task.max_workers:
+        flash(
+            f"This task already has its maximum of {task.max_workers} worker(s).",
+            "error",
+        )
+        return _redirect_after_task_action(task.group_id)
+
+    db.session.add(TaskWorker(todo_id=task.id, user_id=user_id))
+    db.session.commit()
+    flash("Added to your Working On list.", "success")
+    return _redirect_after_task_action(task.group_id)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/unwork', methods=['POST'])
+@requires_level(1)
+def unwork_task(task_id):
+    user_id = session.get('user_id')
+    task = db.session.get(Todo, task_id)
+    if not task:
+        flash("That task no longer exists.", "info")
+        return redirect(url_for("tasks.index"))
+
+    if task.status != "active":
+        flash(
+            "This task is awaiting completion review — its slot clears on approval "
+            "or if the reviewer chooses to free workers.",
+            "info",
+        )
+        return _redirect_after_task_action(task.group_id)
+
+    worker = TaskWorker.query.filter_by(todo_id=task.id, user_id=user_id).first()
+    if not worker:
+        flash("You aren't currently working on this task.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    db.session.delete(worker)
+    db.session.commit()
+    flash("Removed from your Working On list.", "info")
+    return _redirect_after_task_action(task.group_id)
+
+
+@tasks_bp.route('/tasks/<int:task_id>/workers/<int:target_user_id>/remove', methods=['POST'])
+@requires_level(2)
+def remove_worker(task_id, target_user_id):
+    actor_user_id = session.get('user_id')
+    actor_role_level = int(session.get('role_level', 0))
+    task = db.session.get(Todo, task_id)
+    if not task:
+        flash("That task no longer exists.", "info")
+        return redirect(url_for("tasks.index"))
+
+    worker = TaskWorker.query.filter_by(todo_id=task.id, user_id=target_user_id).first()
+    if not worker:
+        flash("That user is not currently working on this task.", "info")
+        return _redirect_after_task_action(task.group_id)
+
+    if not _can_remove_worker(task, worker, actor_user_id, actor_role_level):
+        flash("Unauthorized: you cannot remove that worker from this task.", "error")
+        return _redirect_after_task_action(task.group_id)
+
+    removed_name = worker.user.username if worker.user else "User"
+    db.session.delete(worker)
+    db.session.commit()
+    flash(f"Removed '{removed_name}' from this task.", "info")
     return _redirect_after_task_action(task.group_id)
 

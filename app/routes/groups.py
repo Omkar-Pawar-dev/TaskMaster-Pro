@@ -120,7 +120,8 @@ def view_group(group_id):
         flash("Unauthorized: you do not have access to this group.", "error")
         return redirect(url_for("tasks.index"))
 
-    from app.routes.tasks import build_task_items
+    from app.models import MAX_ACTIVE_TASKS_PER_USER, WORKER_LIMIT_CHOICES
+    from app.routes.tasks import build_task_items, get_user_working_tasks
 
     sort_mode = (request.args.get("sort") or "published").strip().lower()
     if sort_mode not in ("published", "deadline"):
@@ -171,6 +172,9 @@ def view_group(group_id):
         .all()
     )
 
+    my_working_tasks = get_user_working_tasks(user_id) if role_level >= 1 else []
+    at_working_limit = len(my_working_tasks) >= MAX_ACTIVE_TASKS_PER_USER
+
     return render_template(
         "group.html",
         group=group,
@@ -186,6 +190,10 @@ def view_group(group_id):
         pending_count=pending_count,
         completed_count=completed_count,
         move_target_groups=move_target_groups,
+        my_working_tasks=my_working_tasks,
+        max_active_tasks=MAX_ACTIVE_TASKS_PER_USER,
+        at_working_limit=at_working_limit,
+        worker_limit_choices=WORKER_LIMIT_CHOICES,
     )
 
 

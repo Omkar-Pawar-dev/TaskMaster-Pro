@@ -18,7 +18,7 @@ See [Starter Contribution Ideas](CONTRIBUTING.md#starter-contribution-ideas) if 
 
 ## Upcoming Milestone (`1.0.0`)
 
-- [ ] **"Working on it" action button beside each task** — next planned maintainer update, marking active ownership/in-progress state directly on each task row
+- [x] **"Working on it" action button beside each task** — global `3`-task cap across Public Board & Groups, compact **Working on** box above the task list, per-task worker limit (`1` default, `2`/`3`/`5`/`All`), manager force-remove, and reviewer choice on completion rejection (default: keep workers assigned)
 
 ## Near Term (`1.0.x` — Patch & Polish)
 

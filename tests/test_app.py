@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import os
+import re
 import unittest
 from unittest.mock import patch
 
@@ -1357,6 +1358,194 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(self.client.get("/?sort=deadline%0d%0aSet-Cookie:evil=1").status_code, 400)
         self.assertEqual(self.client.get("/?foo=%00bar").status_code, 400)
         self.assertEqual(self.client.get("/groups/1%5c..%5cadmin").status_code, 400)
+
+
+class WorkingOnTests(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret",
+                "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+                "SESSION_COOKIE_SECURE": False,
+            }
+        )
+        self.client = self.app.test_client()
+        with self.app.app_context():
+            db.create_all()
+            l3 = User(username="boss", role_level=3)
+            l3.set_password("pw")
+            l2 = User(username="manager", role_level=2)
+            l2.set_password("pw")
+            u1 = User(username="alice", role_level=1)
+            u1.set_password("pw")
+            u2 = User(username="bob", role_level=1)
+            u2.set_password("pw")
+            db.session.add_all([l3, l2, u1, u2])
+            db.session.flush()
+            self.l3_id, self.l2_id, self.u1_id, self.u2_id = l3.id, l2.id, u1.id, u2.id
+            grp = Group(name="Core Team", about="Group", created_by_id=l2.id)
+            db.session.add(grp)
+            db.session.flush()
+            self.group_id = grp.id
+            db.session.add(GroupMember(group_id=grp.id, user_id=u1.id))
+            db.session.commit()
+
+    def _login(self, user_id, username, role_level):
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = user_id
+            sess["username"] = username
+            sess["role_level"] = role_level
+
+    def _csrf(self, path="/"):
+        resp = self.client.get(path)
+        html = resp.get_data(as_text=True)
+        match = re.search(r'name="csrf_token" value="([^"]+)"', html)
+        self.assertIsNotNone(match, f"CSRF token missing on {path}")
+        return match.group(1)
+
+    def test_per_task_worker_limit_and_lowering_guard(self):
+        from app.models import TaskWorker
+
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        self.client.post("/add", data={"csrf_token": token, "new_task": "Shared work"})
+        with self.app.app_context():
+            t = Todo.query.filter_by(task="Shared work").one()
+            self.assertEqual(t.max_workers, 1)
+            task_id = t.id
+
+        # Alice claims slot 1/1
+        self.client.post(f"/tasks/{task_id}/work", data={"csrf_token": token})
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=task_id).count(), 1)
+
+        # Bob is blocked because default max_workers is 1
+        self._login(self.u2_id, "bob", 1)
+        token_b = self._csrf("/")
+        resp = self.client.post(f"/tasks/{task_id}/work", data={"csrf_token": token_b}, follow_redirects=True)
+        self.assertIn("maximum of 1 worker", resp.get_data(as_text=True))
+
+        # Alice extends limit to 2; Bob can now join
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        self.client.post(f"/edit/{task_id}", data={"csrf_token": token, "updated_task": "Shared work", "max_workers": "2"})
+        self._login(self.u2_id, "bob", 1)
+        token_b = self._csrf("/")
+        self.client.post(f"/tasks/{task_id}/work", data={"csrf_token": token_b})
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=task_id).count(), 2)
+
+        # Lowering max_workers below current count (2 -> 1) is rejected
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        resp = self.client.post(
+            f"/edit/{task_id}",
+            data={"csrf_token": token, "updated_task": "Shared work", "max_workers": "1"},
+            follow_redirects=True,
+        )
+        self.assertIn("Cannot lower worker limit to 1", resp.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Todo, task_id).max_workers, 2)
+
+        # Manager can extend to unlimited ("all")
+        self._login(self.l2_id, "manager", 2)
+        token_m = self._csrf("/")
+        self.client.post(f"/edit/{task_id}", data={"csrf_token": token_m, "updated_task": "Shared work", "max_workers": "all"})
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Todo, task_id).max_workers)
+
+    def test_global_three_task_cap_and_pending_review(self):
+        from app.models import TaskWorker
+
+        with self.app.app_context():
+            t1 = Todo(task="Pub 1", user_id=self.u1_id, max_workers=1)
+            t2 = Todo(task="Pub 2", user_id=self.u1_id, max_workers=1)
+            t3 = Todo(task="Grp 3", user_id=self.u1_id, group_id=self.group_id, is_public=False, max_workers=1)
+            t4 = Todo(task="Pub 4", user_id=self.u1_id, max_workers=1)
+            db.session.add_all([t1, t2, t3, t4])
+            db.session.commit()
+            t1_id, t2_id, t3_id, t4_id = t1.id, t2.id, t3.id, t4.id
+
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        for tid in (t1_id, t2_id, t3_id):
+            self.client.post(f"/tasks/{tid}/work", data={"csrf_token": token})
+
+        # 4th task is blocked across Public + Groups combined
+        resp = self.client.post(f"/tasks/{t4_id}/work", data={"csrf_token": token}, follow_redirects=True)
+        self.assertIn("at most 3 tasks at once", resp.get_data(as_text=True))
+        self.assertIn("3/3", resp.get_data(as_text=True))
+
+        # Requesting completion keeps the slot occupied and prevents manual unwork
+        self.client.post(f"/tasks/{t1_id}/complete-request", data={"csrf_token": token})
+        resp = self.client.post(f"/tasks/{t1_id}/unwork", data={"csrf_token": token}, follow_redirects=True)
+        self.assertIn("awaiting completion review", resp.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(user_id=self.u1_id).count(), 3)
+
+        # Rejecting WITHOUT free_workers keeps alice assigned (default)
+        self._login(self.l2_id, "manager", 2)
+        token_m = self._csrf("/")
+        self.client.post(f"/tasks/{t1_id}/complete-reject", data={"csrf_token": token_m, "review_note": "Fix typo"})
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=t1_id).count(), 1)
+
+        # Re-request & reject WITH free_workers=1 frees alice's slot
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        self.client.post(f"/tasks/{t1_id}/complete-request", data={"csrf_token": token})
+        self._login(self.l2_id, "manager", 2)
+        token_m = self._csrf("/")
+        self.client.post(
+            f"/tasks/{t1_id}/complete-reject",
+            data={"csrf_token": token_m, "review_note": "Reassign", "free_workers": "1"},
+        )
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=t1_id).count(), 0)
+
+        # Approving completion frees ALL workers on that task
+        self._login(self.u1_id, "alice", 1)
+        token = self._csrf("/")
+        self.client.post(f"/tasks/{t2_id}/complete-request", data={"csrf_token": token})
+        self._login(self.l2_id, "manager", 2)
+        token_m = self._csrf("/")
+        self.client.post(f"/tasks/{t2_id}/complete-approve", data={"csrf_token": token_m})
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=t2_id).count(), 0)
+
+    def test_force_remove_and_user_deletion_clears_worker(self):
+        from app.models import TaskWorker
+
+        with self.app.app_context():
+            t = Todo(task="Task owned by alice", user_id=self.u1_id, max_workers=2)
+            db.session.add(t)
+            db.session.commit()
+            task_id = t.id
+
+        self._login(self.u2_id, "bob", 1)
+        token_b = self._csrf("/")
+        self.client.post(f"/tasks/{task_id}/work", data={"csrf_token": token_b})
+
+        # L1 cannot force-remove another user
+        self._login(self.u1_id, "alice", 1)
+        token_a = self._csrf("/")
+        resp = self.client.post(
+            f"/tasks/{task_id}/workers/{self.u2_id}/remove",
+            data={"csrf_token": token_a},
+            follow_redirects=True,
+        )
+        self.assertIn("Unauthorized", resp.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=task_id).count(), 1)
+
+        # Manager deletes bob (owns no tasks/groups) -> TaskWorker cleared cleanly
+        self._login(self.l2_id, "manager", 2)
+        token_m = self._csrf("/")
+        self.client.post(f"/delete_user/{self.u2_id}", data={"csrf_token": token_m})
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(User, self.u2_id))
+            self.assertEqual(TaskWorker.query.filter_by(todo_id=task_id).count(), 0)
 
 
 if __name__ == "__main__":

@@ -122,3 +122,10 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Rely on Google Cloud consent-screen settings for OAuth tester access; do not duplicate that list as an application email allowlist. The Cloud Test users list is not a record of accounts created in TaskMaster Pro.
 - Let an authenticated L3 see and review their own pending role flare while keeping other L3 accounts hidden from the user list and approval queue.
 - Preserve user-owned tasks and groups by blocking account deletion while either exists and explaining the dependency. On allowed deletion, clear nullable references and memberships; deleting the account also releases its Google subject and email for reuse.
+
+## 2027-01-02 — "Working on it" claiming, per-task limits & reviewer-controlled rejection
+
+- Track active task claiming in a `TaskWorker` join table (`unique (todo_id, user_id)`) plus `Todo.max_workers` (`NULL` = unlimited `"All"`, default `1`), added idempotently via `ensure_schema()`.
+- Enforce a global cap of **3 tasks per user** across the Public Board and all Groups combined; both `active` and `pending_approval` tasks occupy a slot until approved, removed, or freed on rejection.
+- Reject lowering `max_workers` below the current active worker count so existing workers are never silently evicted; L2/L3 managers (respecting group ownership and L3 visibility) can force-remove workers.
+- On completion approval, clear all workers' slots. On completion rejection, give the reviewer an explicit checkbox (`free_workers`) **defaulting to unchecked ("keep workers assigned")** so rejected tasks stay with their assignees unless the reviewer chooses to release them.
