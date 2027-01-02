@@ -265,6 +265,9 @@
             if (publicWrap) publicWrap.classList.toggle("d-none", !isGroup);
             if (publicPresent) publicPresent.value = isGroup ? "1" : "0";
             if (publicToggle) publicToggle.checked = trigger.dataset.isPublic === "1";
+
+            const maxWorkersEl = document.getElementById("editMaxWorkers");
+            if (maxWorkersEl) maxWorkersEl.value = trigger.dataset.maxWorkers || "1";
         });
     }
 
@@ -279,12 +282,14 @@
             const preview = document.getElementById("reviewTaskPreview");
             const returnToEl = document.getElementById("reviewTaskReturnTo");
             const noteInput = document.getElementById("reviewNoteInput");
+            const freeWorkersCb = document.getElementById("reviewFreeWorkers");
 
             if (form) form.action = trigger.dataset.approveAction || "";
             if (rejectBtn) rejectBtn.setAttribute("formaction", trigger.dataset.rejectAction || "");
             if (preview) preview.textContent = trigger.dataset.taskText || "";
             if (returnToEl) returnToEl.value = trigger.dataset.returnTo || "";
             if (noteInput) noteInput.value = "";
+            if (freeWorkersCb) freeWorkersCb.checked = false;
         });
     }
 })();

@@ -6,6 +6,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 FLARE_COLORS = ("indigo", "emerald", "amber", "rose", "sky", "slate")
 MAX_FLARES_PER_TASK = 3
+MAX_ACTIVE_TASKS_PER_USER = 3
+WORKER_LIMIT_CHOICES = (1, 2, 3, 5)
 
 
 def utc_now_naive():
@@ -106,6 +108,8 @@ class Todo(db.Model):
     completed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     completed_at = db.Column(db.DateTime, nullable=True)
     review_note = db.Column(db.String(300), nullable=True)
+    # None means unlimited ("All"); default is 1 worker per task
+    max_workers = db.Column(db.Integer, nullable=True, default=1, server_default='1')
 
     completion_requester = db.relationship('User', foreign_keys=[completion_requested_by_id], lazy=True)
     completed_by_user = db.relationship('User', foreign_keys=[completed_by_id], lazy=True)
@@ -115,4 +119,25 @@ class Todo(db.Model):
         lazy='subquery',
         backref=db.backref('tasks', lazy=True),
         order_by='MessageFlare.name.asc()',
+    )
+    workers = db.relationship(
+        'TaskWorker',
+        backref='todo',
+        lazy='subquery',
+        cascade='all, delete-orphan',
+        order_by='TaskWorker.started_at.asc(), TaskWorker.id.asc()',
+    )
+
+
+class TaskWorker(db.Model):
+    __tablename__ = 'task_worker'
+    id = db.Column(db.Integer, primary_key=True)
+    todo_id = db.Column(db.Integer, db.ForeignKey('todo.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    started_at = db.Column(db.DateTime, default=utc_now_naive)
+
+    user = db.relationship('User', foreign_keys=[user_id], lazy='joined')
+
+    __table_args__ = (
+        db.UniqueConstraint('todo_id', 'user_id', name='uq_task_worker_todo_user'),
     )
