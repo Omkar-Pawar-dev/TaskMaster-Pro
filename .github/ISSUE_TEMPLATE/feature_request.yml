@@ -1,0 +1,60 @@
+name: Feature Request
+description: Propose a new feature, UX improvement, or refactor for TaskMaster Pro
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [ROADMAP.md](../../blob/dev/ROADMAP.md) (including **Non-Goals**) and [Starter Contribution Ideas](../../blob/dev/CONTRIBUTING.md#starter-contribution-ideas) before opening a large proposal.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tasks & Deadlines
+        - Groups & Sharing
+        - Flares & Moderation
+        - Completion & History
+        - Auth & Google OAuth
+        - Admin & Roles (L1/L2/L3)
+        - UI / UX / Accessibility
+        - Testing / Tooling / Docs
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Estimated Scope
+      options:
+        - Small tweak (good first issue)
+        - Medium feature
+        - Large architectural change / RFC
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Idea
+      description: What problem does this solve, or what improvement would you like to see?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / Trade-offs (Optional)
+      description: Any concrete UX, API, or database design ideas or alternatives you considered.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution Interest (Optional)
+      options:
+        - label: I'd be interested in opening a PR for this targeting `dev`.
