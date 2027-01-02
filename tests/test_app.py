@@ -1547,6 +1547,88 @@ class WorkingOnTests(unittest.TestCase):
             self.assertIsNone(db.session.get(User, self.u2_id))
             self.assertEqual(TaskWorker.query.filter_by(todo_id=task_id).count(), 0)
 
+    def test_higher_level_can_edit_and_remove_lower_level_user_flare(self):
+        with self.app.app_context():
+            l2_other = User(username="manager2", role_level=2, flare_label="Ops", flare_color="amber", flare_status="approved")
+            l2_other.set_password("pw")
+            u1 = db.session.get(User, self.u1_id)
+            u1.flare_label = "Backend"
+            u1.flare_color = "indigo"
+            u1.flare_status = "approved"
+            db.session.add(l2_other)
+            db.session.commit()
+            l2_other_id = l2_other.id
+
+        # L1 cannot edit or remove another user's flare
+        self._login(self.u2_id, "bob", 1)
+        token_b = self._csrf("/")
+        resp = self.client.post(f"/flares/user/{self.u1_id}/remove", data={"csrf_token": token_b}, follow_redirects=True)
+        self.assertIn("Unauthorized", resp.get_data(as_text=True))
+        resp = self.client.post(
+            f"/flares/user/{self.u1_id}/edit",
+            data={"csrf_token": token_b, "flare_label": "Hacked", "flare_color": "rose"},
+            follow_redirects=True,
+        )
+        self.assertIn("Unauthorized", resp.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, self.u1_id).flare_label, "Backend")
+
+        # L2 cannot edit or remove another L2's flare, and buttons are hidden for L2 row
+        self._login(self.l2_id, "manager", 2)
+        dash_l2 = self.client.get("/").get_data(as_text=True)
+        self.assertIn(f"/flares/user/{self.u1_id}/edit", dash_l2)
+        self.assertIn(f"/flares/user/{self.u1_id}/remove", dash_l2)
+        self.assertNotIn(f"/flares/user/{l2_other_id}/edit", dash_l2)
+        self.assertNotIn(f"/flares/user/{l2_other_id}/remove", dash_l2)
+        token_m = self._csrf("/")
+        resp = self.client.post(
+            f"/flares/user/{l2_other_id}/edit",
+            data={"csrf_token": token_m, "flare_label": "Nope", "flare_color": "sky"},
+            follow_redirects=True,
+        )
+        self.assertIn("lower level", resp.get_data(as_text=True))
+        resp = self.client.post(f"/flares/user/{l2_other_id}/remove", data={"csrf_token": token_m}, follow_redirects=True)
+        self.assertIn("lower level", resp.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_other_id).flare_label, "Ops")
+
+        # L2 CAN edit L1's flare (saved as approved) and remove it
+        resp = self.client.post(
+            f"/flares/user/{self.u1_id}/edit",
+            data={"csrf_token": token_m, "flare_label": "API Lead", "flare_color": "emerald", "review_note": "Updated by mgr"},
+            follow_redirects=True,
+        )
+        self.assertIn("Updated role flare", resp.get_data(as_text=True))
+        with self.app.app_context():
+            u1 = db.session.get(User, self.u1_id)
+            self.assertEqual(u1.flare_label, "API Lead")
+            self.assertEqual(u1.flare_color, "emerald")
+            self.assertEqual(u1.flare_status, "approved")
+            self.assertEqual(u1.flare_reviewed_by_id, self.l2_id)
+
+        resp = self.client.post(f"/flares/user/{self.u1_id}/remove", data={"csrf_token": token_m}, follow_redirects=True)
+        self.assertIn("Removed role flare", resp.get_data(as_text=True))
+        with self.app.app_context():
+            u1 = db.session.get(User, self.u1_id)
+            self.assertIsNone(u1.flare_label)
+            self.assertIsNone(u1.flare_color)
+            self.assertEqual(u1.flare_status, "none")
+
+        # L3 CAN edit and remove L2's flare
+        self._login(self.l3_id, "boss", 3)
+        token_l3 = self._csrf("/")
+        self.client.post(
+            f"/flares/user/{l2_other_id}/edit",
+            data={"csrf_token": token_l3, "flare_label": "Platform", "flare_color": "sky"},
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, l2_other_id).flare_label, "Platform")
+        self.client.post(f"/flares/user/{l2_other_id}/remove", data={"csrf_token": token_l3})
+        with self.app.app_context():
+            l2_other = db.session.get(User, l2_other_id)
+            self.assertIsNone(l2_other.flare_label)
+            self.assertEqual(l2_other.flare_status, "none")
+
 
 if __name__ == "__main__":
     unittest.main()

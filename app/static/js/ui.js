@@ -292,4 +292,30 @@
             if (freeWorkersCb) freeWorkersCb.checked = false;
         });
     }
+
+    // Edit User Role Flare Modal binding (CSP-safe)
+    const editUserFlareModal = document.getElementById("editUserFlareModal");
+    if (editUserFlareModal) {
+        editUserFlareModal.addEventListener("show.bs.modal", (event) => {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            const form = document.getElementById("editUserFlareForm");
+            const userEl = document.getElementById("editUserFlareUsername");
+            const labelEl = document.getElementById("editUserFlareLabel");
+            const colorEl = document.getElementById("editUserFlareColor");
+            const noteEl = document.getElementById("editUserFlareNote");
+            const removeBtn = document.getElementById("editUserFlareRemoveBtn");
+
+            if (form) form.action = trigger.dataset.flareAction || "";
+            if (userEl) userEl.textContent = trigger.dataset.flareUser || "";
+            if (labelEl) labelEl.value = trigger.dataset.flareLabel || "";
+            if (colorEl) colorEl.value = trigger.dataset.flareColor || "indigo";
+            if (noteEl) noteEl.value = "";
+            if (removeBtn) {
+                const hasFlare = trigger.dataset.flareHas === "1";
+                removeBtn.classList.toggle("d-none", !hasFlare);
+                removeBtn.setAttribute("formaction", trigger.dataset.flareRemoveAction || "");
+            }
+        });
+    }
 })();
