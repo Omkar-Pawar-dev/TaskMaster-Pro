@@ -721,6 +721,28 @@
                                             </button>
                                             {% endif %}
                                             {% if role_level > u.role_level %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#editUserFlareModal"
+                                                data-flare-user="{{ u.username }}"
+                                                data-flare-action="{{ url_for('flares.edit_user_flare', user_id=u.id) }}"
+                                                data-flare-remove-action="{{ url_for('flares.remove_user_flare', user_id=u.id) }}"
+                                                data-flare-label="{{ u.flare_label or '' }}"
+                                                data-flare-color="{{ u.flare_color or 'indigo' }}"
+                                                data-flare-has="{{ '1' if u.flare_label else '0' }}">
+                                                {{ 'Edit Flare' if u.flare_label else 'Set Flare' }}
+                                            </button>
+                                            {% endif %}
+                                            {% if role_level > u.role_level and u.flare_label %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold"
+                                                data-bs-toggle="modal" data-bs-target="#confirmModal"
+                                                data-confirm-title="Remove flare for {{ u.username }}?"
+                                                data-confirm-body="This will remove their role flare '{{ u.flare_label }}'."
+                                                data-confirm-action="{{ url_for('flares.remove_user_flare', user_id=u.id) }}"
+                                                data-confirm-cta="Remove Flare">
+                                                Remove Flare
+                                            </button>
+                                            {% endif %}
+                                            {% if role_level > u.role_level %}
                                             <button type="button" class="btn btn-sm btn-outline-danger fw-semibold"
                                                 data-bs-toggle="modal" data-bs-target="#confirmModal"
                                                 data-confirm-title="Remove {{ u.username }}?"
@@ -1068,6 +1090,47 @@
                     {% endif %}
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Edit User Role Flare Modal (L2+ for strictly lower levels) -->
+    <div class="modal fade" id="editUserFlareModal" tabindex="-1" aria-labelledby="editUserFlareModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form id="editUserFlareForm" method="POST" action="" class="modal-content border-0 shadow-lg rounded-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h2 class="modal-title h5 fw-bold" id="editUserFlareModalTitle">Edit User Flare</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary mb-3">
+                        Updating role flare for <strong id="editUserFlareUsername"></strong>. Saved changes are approved immediately.
+                    </p>
+                    <div class="mb-3">
+                        <label for="editUserFlareLabel" class="form-label">Flare label</label>
+                        <input type="text" id="editUserFlareLabel" name="flare_label" class="form-control" maxlength="32" placeholder="Leave blank to clear">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editUserFlareColor" class="form-label">Color</label>
+                        <select id="editUserFlareColor" name="flare_color" class="form-select">
+                            {% for c in flare_colors %}
+                            <option value="{{ c }}">{{ c|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label for="editUserFlareNote" class="form-label">Optional note</label>
+                        <input type="text" id="editUserFlareNote" name="review_note" class="form-control" maxlength="200" placeholder="Optional moderator note">
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0 d-flex justify-content-between">
+                    <button type="submit" id="editUserFlareRemoveBtn" formaction="" class="btn btn-outline-danger fw-semibold d-none">Remove Flare</button>
+                    <div class="d-flex gap-2 ms-auto">
+                        <button type="button" class="btn btn-tm-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-tm-primary px-4">Save Flare</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -129,3 +129,13 @@ Record durable implementation and workflow decisions so future sessions can unde
 - Enforce a global cap of **3 tasks per user** across the Public Board and all Groups combined; both `active` and `pending_approval` tasks occupy a slot until approved, removed, or freed on rejection.
 - Reject lowering `max_workers` below the current active worker count so existing workers are never silently evicted; L2/L3 managers (respecting group ownership and L3 visibility) can force-remove workers.
 - On completion approval, clear all workers' slots. On completion rejection, give the reviewer an explicit checkbox (`free_workers`) **defaulting to unchecked ("keep workers assigned")** so rejected tasks stay with their assignees unless the reviewer chooses to release them.
+
+## 2027-01-02 — Higher-level edit & remove moderation for user flares
+
+- Add `POST /flares/user/<user_id>/edit` and `POST /flares/user/<user_id>/remove` (`@requires_level(2)`), checking the actor's current DB role level so only a **strictly higher-level** user (`actor_level > target_user.role_level`) can set, edit, or clear another user's role flare.
+- Moderator edits validate length/color allowlist and apply immediately as `approved` (recording `flare_reviewed_by_id` and `flare_reviewed_at`); blank label clears the flare cleanly.
+
+## 2027-01-02 — Higher-level edit & remove moderation for user flares
+
+- Add `POST /flares/user/<user_id>/edit` and `POST /flares/user/<user_id>/remove` (`@requires_level(2)`), checking the actor's current DB role level so only a **strictly higher-level** user (`actor_level > target_user.role_level`) can set, edit, or clear another user's role flare.
+- Moderator edits validate length/color allowlist and apply immediately as `approved` (recording `flare_reviewed_by_id` and `flare_reviewed_at`); blank label clears the flare cleanly.
