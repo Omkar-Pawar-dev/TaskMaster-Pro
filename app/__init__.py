@@ -76,6 +76,7 @@ def ensure_schema(engine=None):
             ("completed_by_id", "INTEGER"),
             ("completed_at", datetime_sql),
             ("review_note", "VARCHAR(300)"),
+            ("max_workers", "INTEGER DEFAULT 1"),
         ]
         for col_name, col_type in todo_additions:
             if col_name not in todo_columns:

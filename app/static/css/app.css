@@ -1035,6 +1035,77 @@ body {
   color: var(--tm-info);
 }
 
+/* Working On box & per-task worker controls */
+.tm-working-box {
+  background: var(--tm-surface);
+  border: 1px solid var(--tm-border);
+  border-radius: var(--tm-radius-md);
+  box-shadow: var(--tm-shadow-sm);
+}
+
+.tm-working-box-header {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--tm-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tm-working-box.is-empty .tm-working-box-header {
+  border-bottom: none;
+}
+
+.tm-working-item {
+  padding: 0.5rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tm-working-item + .tm-working-item {
+  border-top: 1px solid var(--tm-border);
+}
+
+.tm-worker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--tm-primary-soft);
+  color: var(--tm-primary);
+  border: 1px solid var(--tm-primary-border);
+}
+
+.tm-worker-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 0.1rem;
+  line-height: 1;
+  font-size: 0.85rem;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.tm-worker-remove:hover {
+  opacity: 1;
+  color: var(--tm-danger);
+}
+
+.tm-work-btn {
+  min-height: 30px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: var(--tm-radius-sm);
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
