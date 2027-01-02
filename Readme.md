@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/assets/readme-header.png" alt="TaskMaster Pro — Role-aware shared task board" width="100%" />
+
 # TaskMaster Pro
 
 **A role-aware task management workspace built with Flask**
